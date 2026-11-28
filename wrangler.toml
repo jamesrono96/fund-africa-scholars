@@ -12,10 +12,15 @@ database_id = "508c3318-27e2-4985-8947-1a84219897a2"
 
 [vars]
 APP_ENV = "development"
-APP_ORIGIN = "https://jamesrono96.github.io"
+APP_ORIGINS = "https://fundafricascholars.com,https://www.fundafricascholars.com,https://jamesrono96.github.io"
 
 # No payment provider credentials or production settings belong in this file.
 
 [triggers]
 # Daily source checks run only for active sources registered by an administrator.
 crons = ["0 6 * * *"]
+
+# Development API custom hostname. This attaches only the development Worker.
+[[routes]]
+pattern = "api.fundafricascholars.com"
+custom_domain = true

@@ -10,7 +10,7 @@ This checklist is the final boundary between the private development preview and
 - Development Worker and D1 schema/migrations
 - JavaScript, API-security and SQLite migration checks in GitHub Actions
 - Playwright account/directory smoke tests and mobile-width responsive checks
-- Baseline API security headers
+- Baseline API security headers\n- Custom-domain frontend/API client configuration and exact-origin CORS allowlist\n- Canonical URLs, social metadata, robots.txt and sitemap updated for `fundafricascholars.com`
 
 Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 
@@ -18,7 +18,7 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 - [ ] Choose a transactional email provider and configure its API token as a Cloudflare Worker secret (never commit it)
 - [ ] Implement and test email verification and password reset end-to-end using that provider
 - [ ] Configure the sender domain and verify SPF, DKIM and DMARC with the selected provider
-- [ ] Choose and purchase the custom domain; place the website and API under the same registrable domain to avoid third-party-cookie restrictions
+- [x] Purchase and configure `fundafricascholars.com` for the website; HTTPS is enforced on the GitHub Pages custom domain\n- [ ] Deploy and verify the development API custom hostname `api.fundafricascholars.com`; test session persistence and CORS from the website origin
 - [ ] Reconfigure APP_ORIGIN, CORS, cookie policy and CSRF protections for the final domain; test sign-in/session persistence in Chrome, Firefox, Safari and mobile browsers
 - [ ] Review CodeQL and Dependabot findings and complete independent security/dependency review
 - [ ] Complete accessibility and mobile-device review

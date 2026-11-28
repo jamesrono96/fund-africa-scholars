@@ -6,7 +6,7 @@
 **Release status:** NOT READY FOR REAL STUDENT DATA OR PRODUCTION
 
 ## 1. Confirmed development foundation
-The latest confirmed application-code validation was on `6224cc0`. Subsequent commits update documentation and record the owner's no-voluntary-refund policy; the latest documentation head at the time of this update is `ca18f71` (28 November 2026). The repository contains:
+The custom API hostname integration and admin-dashboard endpoint correction are committed on `feature/custom-domain-api` (head `3ec3438`, 28 November 2026). The latest validation run for this branch passed JavaScript syntax, high-severity dependency audit, Worker API security tests, all Playwright browser tests, and SQLite schema/migration integrity checks. CodeQL also passed. The repository contains:
 - Public landing page, scholarship directory and scholarship detail pages.
 - Homepage search routing to the directory with query, destination and study-level filters.
 - Student registration/login UI and Worker API foundation, password hashing and HTTP-only session-cookie foundation.
@@ -33,11 +33,12 @@ The latest confirmed application-code validation was on `6224cc0`. Subsequent co
 Membership entitlements must be enforced server-side after independently verified payment. No client-side switch, redirect or editable browser value may grant paid access.
 
 ## 3. Latest automated checks
-The application code at `6224cc0` passed GitHub Actions validation (JavaScript syntax, high-severity dependency audit, Worker API security tests, Playwright browser end-to-end tests and SQLite schema/migration integrity checks), CodeQL and the GitHub Pages preview build. Documentation-only commits after that point have triggered fresh CI runs; those latest runs must finish successfully before handover. These checks validate the development code and preview build, not production readiness or live cross-site session behavior.
+The custom API integration branch at `3ec3438` passed GitHub Actions validation: JavaScript syntax, high-severity dependency audit, Worker API security tests, Playwright browser end-to-end tests, SQLite schema/migration integrity checks, and CodeQL. The previous browser-test failures were caused by the admin dashboard retaining the old API hostname; this was corrected and the subsequent full validation passed. These checks validate development code and test fixtures, not production readiness or live cross-browser session behavior.
 
 These are automated CI checks against test fixtures and a local SQLite validation database. They do not substitute for live end-to-end tests against the development Worker/D1, cross-browser cookie/session testing or an independent security review.
 
 ## 4. Development tasks still requiring work
+- Confirm deployment of the development Worker with the `api.fundafricascholars.com` custom hostname and run live health/session checks against it.
 - Run the controlled manual browser test plan against the current preview.
 - Test registration, login, logout, session expiry and private student endpoints against the live development Worker/D1.
 - Test admin review, field-level evidence checks, draft conversion and publication using synthetic records.
@@ -114,4 +115,4 @@ These are automated CI checks against test fixtures and a local SQLite validatio
 10. Run a final owner acceptance test before inviting real students.
 
 ## Final status
-The USD $5 lifetime membership policy and all five premium benefits are approved. Scholarship browsing remains free. Server-side premium entitlement checks and free-versus-member dashboard handling have been implemented, but live development end-to-end validation is still pending. The project is not fully launched; technical testing and owner-controlled provider, account, legal and deployment decisions remain. Payments remain disabled by explicit owner instruction.
+The USD $5 lifetime membership policy and all five premium benefits are approved. Scholarship browsing remains free. Server-side premium entitlement checks and free-versus-member dashboard handling are implemented. The custom API hostname integration and admin API client correction are committed; automated CI and CodeQL pass. Live development Worker/D1 session checks, email verification/password recovery, owner admin activation, legal review, production operations and explicit production approval remain outstanding. Payments remain disabled by explicit owner instruction. The site must not be represented as ready to accept real student data or payments until the release gate is cleared.

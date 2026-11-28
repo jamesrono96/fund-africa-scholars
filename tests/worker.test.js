@@ -39,6 +39,26 @@ test("API returns a clear unavailable response when D1 is not configured", async
   assert.match((await response.json()).error, /Database is not configured/);
 });
 
+
+test("CORS allows only the configured custom-domain site origins", async () => {
+  const env = {
+    DB: new MockD1(),
+    APP_ORIGINS: "https://fundafricascholars.com,https://www.fundafricascholars.com,https://jamesrono96.github.io"
+  };
+  const allowed = await worker.fetch(new Request("https://api.fundafricascholars.com/api/health", {
+    headers: { origin: "https://fundafricascholars.com" }
+  }), env);
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://fundafricascholars.com");
+  assert.equal(allowed.headers.get("access-control-allow-credentials"), "true");
+
+  const blocked = await worker.fetch(new Request("https://api.fundafricascholars.com/api/health", {
+    headers: { origin: "https://attacker.example" }
+  }), env);
+  assert.equal(blocked.status, 200);
+  assert.equal(blocked.headers.get("access-control-allow-origin"), null);
+});
+
 test("registration rejects an untrusted origin before database access", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/auth/register", {
