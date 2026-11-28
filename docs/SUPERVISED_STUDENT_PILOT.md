@@ -13,7 +13,7 @@ This is a limited usability and workflow test with a small group of real student
 
 ## Before inviting students
 
-1. The owner should publish and show students a short pilot privacy notice that identifies the service operator and contact, what account data is collected, why it is collected, who can access it, how long it is kept, and how a student can request access or deletion. Do not invite students until these operator details and retention arrangements are known.
+1. The pilot operator is **James Rono, owner of Fund Africa Scholars**. Before inviting students, publish and show them a short pilot privacy notice that names James Rono as operator and provides a working contact address, explains what account data is collected, why it is collected, who can access it, how long it is kept, and how a student can request access or deletion. The operator name is known; the contact address and retention period still need to be supplied and published. Do not invite students until those details are in place.
 2. Obtain informed, voluntary participation. Explain that this is a development test, not a live scholarship application service, and that students should continue to verify and apply directly through official scholarship providers.
 3. If any participant is under 18, obtain the required parent/guardian permission and follow the applicable school safeguarding and child-data rules before account creation. Do not assume a teacher's invitation alone is sufficient consent.
 4. Use a small supervised group first (suggested: 5–10 participants), not a whole-school rollout.
