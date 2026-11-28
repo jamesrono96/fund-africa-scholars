@@ -1,12 +1,12 @@
 # GitHub Pages preview
 
-This repository can publish a **static preview** of Fund Africa Scholars through GitHub Pages. It is a static frontend preview connected to the separate development Cloudflare Worker and D1 backend. It is not the production service.
+This repository publishes the static frontend through GitHub Pages at the custom website domain. The frontend connects to the separate development Cloudflare Worker and D1 backend at the custom API hostname. This remains a development preview, not the production service.
 
 ## Preview URL
 
 Once the GitHub Pages workflow succeeds, the preview will be available at:
 
-https://jamesrono96.github.io/fund-africa-scholars/
+https://fundafricascholars.com/
 
 ## What is included
 
