@@ -13,7 +13,7 @@ This is a limited usability and workflow test with a small group of real student
 
 ## Before inviting students
 
-1. The pilot operator is **James Rono, owner of Fund Africa Scholars**. The contact address for pilot privacy and data requests is **fundafricanscholars@gmail.com**. Before inviting students, publish and show them a short pilot privacy notice that names James Rono as operator, explains what account data is collected, why it is collected, who can access it, how long it is kept, and how a student can request access or deletion. The retention period still needs to be confirmed and published. Do not invite students until the privacy notice is complete.
+1. The pilot operator is **James Rono, owner of Fund Africa Scholars**. The contact address for pilot privacy and data requests is **fundafricanscholars@gmail.com**. Before inviting students, publish and show them a short pilot privacy notice that names James Rono as operator, explains what account data is collected, why it is collected, who can access it, how long it is kept, and how a student can request access or deletion. Pilot accounts and associated test data will be retained for **14 days (two weeks) after the pilot ends**, then deleted, subject to applicable legal requirements. Publish this retention period in the privacy notice. Do not invite students until the privacy notice is complete.
 2. Obtain informed, voluntary participation. Explain that this is a development test, not a live scholarship application service, and that students should continue to verify and apply directly through official scholarship providers.
 3. If any participant is under 18, obtain the required parent/guardian permission and follow the applicable school safeguarding and child-data rules before account creation. Do not assume a teacher's invitation alone is sufficient consent.
 4. Use a small supervised group first (suggested: 5–10 participants), not a whole-school rollout.
@@ -42,7 +42,7 @@ Collect usability feedback without collecting account credentials or sensitive p
 - What actually happened
 - A screenshot only after checking that it contains no email address, personal details, tokens or other private data
 
-Record issues using participant codes such as P01 and P02, not student names. Delete test accounts and associated test data when the pilot is complete, subject to the published retention notice and any applicable legal requirements.
+Record issues using participant codes such as P01 and P02, not student names. Delete test accounts and associated test data no later than **14 days (two weeks) after the pilot ends**, subject to the published retention notice and any applicable legal requirements. Honour earlier valid deletion requests where applicable.
 
 ## Owner checks after each session
 
