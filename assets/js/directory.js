@@ -1,7 +1,7 @@
 /* Public verified scholarship directory. */
 (() => {
 "use strict";
-const API_BASE=window.FAS_API_BASE||"https://fund-africa-scholars-api.jamesrono96.workers.dev";
+const API_BASE=window.FAS_API_BASE||"https://api.fundafricascholars.com";
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=20;
 let currentOffset=0;
