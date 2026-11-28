@@ -26,11 +26,16 @@ function json(data, status = 200, extraHeaders = {}) {
   });
 }
 
+function allowedOrigins(env) {
+  const configured = env.APP_ORIGINS || env.APP_ORIGIN || "";
+  return configured.split(",").map(origin => origin.trim()).filter(Boolean);
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  if (!origin || !env.APP_ORIGIN || origin !== env.APP_ORIGIN) return {};
+  if (!origin || !allowedOrigins(env).includes(origin)) return {};
   return {
-    "access-control-allow-origin": env.APP_ORIGIN,
+    "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true",
     "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "Content-Type",
@@ -47,7 +52,7 @@ function withCors(response, cors) {
 
 function isAllowedOrigin(request, env) {
   const origin = request.headers.get("Origin");
-  return Boolean(env.APP_ORIGIN && origin === env.APP_ORIGIN);
+  return Boolean(origin && allowedOrigins(env).includes(origin));
 }
 
 function cookieValue(request, name) {
