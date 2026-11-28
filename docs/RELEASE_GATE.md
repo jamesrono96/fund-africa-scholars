@@ -10,7 +10,9 @@ This checklist is the final boundary between the private development preview and
 - Development Worker and D1 schema/migrations
 - JavaScript, API-security and SQLite migration checks in GitHub Actions
 - Playwright account/directory smoke tests and mobile-width responsive checks
-- Baseline API security headers\n- Custom-domain frontend/API client configuration and exact-origin CORS allowlist\n- Canonical URLs, social metadata, robots.txt and sitemap updated for `fundafricascholars.com`
+- Baseline API security headers
+- Custom-domain frontend/API client configuration and exact-origin CORS allowlist
+- Canonical URLs, social metadata, robots.txt and sitemap updated for `fundafricascholars.com`
 
 Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 
@@ -18,7 +20,8 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 - [x] Create a supervised pilot protocol that keeps the development database separate from production and prohibits payment collection
 - [x] Define a small pilot using aliases/test-only emails and prohibit sensitive student data
 - [x] Identify James Rono as the Fund Africa Scholars pilot operator
-- [ ] Publish the pilot privacy notice with a working operator contact address and data-retention period
+- [x] Record the pilot privacy contact address: fundafricanscholars@gmail.com
+- [ ] Confirm and publish the pilot data-retention period in the privacy notice
 - [ ] Obtain voluntary participant consent and parent/guardian permission where required for minors
 - [ ] Confirm the current development API and database targets before inviting participants
 - [ ] Clearly label the site as a development pilot and explain that email verification/password recovery are not available
@@ -28,7 +31,8 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 - [ ] Choose a transactional email provider and configure its API token as a Cloudflare Worker secret (never commit it)
 - [ ] Implement and test email verification and password reset end-to-end using that provider
 - [ ] Configure the sender domain and verify SPF, DKIM and DMARC with the selected provider
-- [x] Purchase and configure `fundafricascholars.com` for the website; HTTPS is enforced on the GitHub Pages custom domain\n- [ ] Deploy and verify the development API custom hostname `api.fundafricascholars.com`; test session persistence and CORS from the website origin
+- [x] Purchase and configure `fundafricascholars.com` for the website; HTTPS is enforced on the GitHub Pages custom domain
+- [ ] Deploy and verify the development API custom hostname `api.fundafricascholars.com`; test session persistence and CORS from the website origin
 - [ ] Reconfigure APP_ORIGIN, CORS, cookie policy and CSRF protections for the final domain; test sign-in/session persistence in Chrome, Firefox, Safari and mobile browsers
 - [ ] Review CodeQL and Dependabot findings and complete independent security/dependency review
 - [ ] Complete accessibility and mobile-device review
@@ -78,4 +82,5 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 See [SUPERVISED_STUDENT_PILOT.md](SUPERVISED_STUDENT_PILOT.md) for the permitted no-payment pilot boundaries.
 
 ## Current restrictions
+
 Payments are not integrated or activated. The premium API gate is implemented, but no user can obtain a paid membership through the website yet. Do not add a payment provider, checkout, live payment credentials or payment webhook/membership activation workflow until the owner separately approves that work. Production hosting and production data collection are not enabled. The GitHub Pages preview and development Worker are approved only for a limited supervised pilot using aliases/test-only accounts after the pilot privacy and consent checks. They are not approved for general collection of real student personal information. Automated scholarship discovery produces review candidates only and never verifies or publishes an opportunity by itself.
