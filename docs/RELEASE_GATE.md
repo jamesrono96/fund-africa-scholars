@@ -17,7 +17,8 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 ## Requirements before a supervised, no-payment student pilot
 - [x] Create a supervised pilot protocol that keeps the development database separate from production and prohibits payment collection
 - [x] Define a small pilot using aliases/test-only emails and prohibit sensitive student data
-- [ ] Owner supplies and publishes the operator identity, pilot privacy notice, contact and retention period
+- [x] Identify James Rono as the Fund Africa Scholars pilot operator
+- [ ] Publish the pilot privacy notice with a working operator contact address and data-retention period
 - [ ] Obtain voluntary participant consent and parent/guardian permission where required for minors
 - [ ] Confirm the current development API and database targets before inviting participants
 - [ ] Clearly label the site as a development pilot and explain that email verification/password recovery are not available
