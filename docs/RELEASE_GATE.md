@@ -21,7 +21,7 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 - [x] Define a small pilot using aliases/test-only emails and prohibit sensitive student data
 - [x] Identify James Rono as the Fund Africa Scholars pilot operator
 - [x] Record the pilot privacy contact address: fundafricanscholars@gmail.com
-- [ ] Confirm and publish the pilot data-retention period in the privacy notice
+- [x] Set pilot account and test-data retention to 14 days (two weeks) after pilot end; publish this period in the privacy notice
 - [ ] Obtain voluntary participant consent and parent/guardian permission where required for minors
 - [ ] Confirm the current development API and database targets before inviting participants
 - [ ] Clearly label the site as a development pilot and explain that email verification/password recovery are not available
