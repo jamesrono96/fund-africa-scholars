@@ -1,12 +1,12 @@
 # Development browser testing guide
 
-This guide is for controlled testing of the GitHub Pages preview and the development Worker only.
+This guide covers controlled development testing. For a limited supervised session with real students, follow [SUPERVISED_STUDENT_PILOT.md](SUPERVISED_STUDENT_PILOT.md) first.
 
 ## Safety before testing
 
-- The preview is not production and must not be used to collect real student information.
+- The development environment is not production. Real students may participate only in a small supervised usability pilot using aliases and test-only email accounts, after the privacy/consent checks in [SUPERVISED_STUDENT_PILOT.md](SUPERVISED_STUDENT_PILOT.md). Do not collect real student identity or sensitive information.
 - Use a test-only email address and a unique test password. Never reuse a personal or school password.
-- Do not enter real student records, upload identity documents or send payment details.
+- Do not enter real student records, upload identity documents or send payment details. Do not use real student email addresses unless the owner has completed the pilot privacy notice and consent steps.
 - Do not add unverified scholarship information to the public directory.
 - The public directory should remain empty until genuine opportunities have been checked against official provider sources and passed the evidence checklist.
 - The admin account must be promoted by the database owner using the private development D1 console. Never expose an admin-promotion endpoint.
@@ -57,7 +57,8 @@ The scheduled development smoke workflow checks the static homepage, Worker heal
 - Browser end-to-end tests against the live development Worker/D1 are not yet automated.
 - Workers AI extraction is not active until its binding and model are configured and tested.
 - No scholarship should be described as available until an administrator verifies it against the official source and publishes it.
-- Privacy policy, terms, data-retention rules, backups and incident-response procedures need owner review before collecting real user data.
+- Email verification and password recovery are not implemented; do not treat an account email as verified.
+- Privacy notice, terms, data-retention rules, backups and incident-response procedures need owner review before collecting real student personal information. The supervised pilot guide limits testing to aliases and test-only accounts.
 - Payments and production deployment are deliberately disabled.
 
 ## Reporting a test failure
