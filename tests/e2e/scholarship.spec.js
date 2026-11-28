@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const API = "https://fund-africa-scholars-api.jamesrono96.workers.dev";
+const API = "https://api.fundafricascholars.com";
 
 const verifiedScholarship = {
   scholarship: {
