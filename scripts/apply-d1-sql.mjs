@@ -112,9 +112,21 @@ for (let index = 0; index < statements.length; index += 1) {
     const details = (payload.errors || [])
       .map((item) => `${item.code ?? "?"}: ${item.message ?? "Unknown Cloudflare API error"}`)
       .join("; ") || `HTTP ${response.status}`;
+
+    // Re-running a partially applied D1 migration is safe for ADD COLUMN
+    // statements when that exact column is already present. Do not suppress
+    // any other SQL error: missing tables, invalid SQL and constraint errors
+    // must still fail the workflow.
+    const isAddColumn = /^ALTER\s+TABLE\s+["'`]?[^\s"'\`]+["'`]?\s+ADD\s+COLUMN\b/i.test(sql);
+    const isDuplicateColumn = /duplicate column name:/i.test(details);
+    if (isAddColumn && isDuplicateColumn) {
+      console.log(`Skipping already-existing column from an earlier partial migration: ${details}`);
+      continue;
+    }
+
     throw new Error(`D1 API rejected statement ${index + 1}/${statements.length}: ${details}`);
   }
-  if (/^SELECT\\b/i.test(sql)) console.log("Query result:", JSON.stringify(payload.result));
+  if (/^SELECT\b/i.test(sql)) console.log("Query result:", JSON.stringify(payload.result));
 }
 
 console.log(`Successfully applied ${statements.length} SQL statements to ${database}.`);
