@@ -7,13 +7,19 @@ on:
         description: Type fund-africa-scholars-db to confirm the target development database
         required: true
         type: string
+  # One-time owner-authorized bootstrap trigger. Only the dedicated marker file
+  # starts this run; ordinary code and documentation pushes cannot apply DDL.
+  push:
+    branches: [main]
+    paths:
+      - "ops/trigger-dev-d1-migration.txt"
 
 permissions:
   contents: read
 
 jobs:
   apply-schema:
-    if: ${{ inputs.confirm_database == 'fund-africa-scholars-db' }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_database == 'fund-africa-scholars-db' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -71,5 +77,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          node scripts/apply-d1-sql.mjs db/verify.sql
+        run: node scripts/apply-d1-sql.mjs db/verify.sql
