@@ -62,7 +62,9 @@ async function signedInUser(request, db) {
   `).bind(tokenHash, new Date().toISOString()).first();
 }
 function allowedOrigin(request, env) {
-  return Boolean(env.APP_ORIGIN && request.headers.get("Origin") === env.APP_ORIGIN);
+  const configured = env.APP_ORIGINS || env.APP_ORIGIN || "";
+  const origins = configured.split(",").map(origin => origin.trim()).filter(Boolean);
+  return Boolean(request.headers.get("Origin") && origins.includes(request.headers.get("Origin")));
 }
 async function readBody(request) {
   return readJsonLimited(request, 4096);
