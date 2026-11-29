@@ -203,13 +203,27 @@ test("source updates reject unsupported fields and invalid check intervals", asy
   }
 });
 
-test("public scholarship queries are restricted to verified published records", async () => {
+test("free public scholarship search reveals only opportunity counts by country", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships?limit=10"), { DB: db });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { scholarships: [], count: 0, limit: 10, offset: 0, has_more: false });
-  assert.match(db.statements[0].sql, /publication_status = 'published'/);
-  assert.match(db.statements[0].sql, /verification_status = 'verified'/);
+  const data = await response.json();
+  assert.equal(data.access, "country_counts");
+  assert.deepEqual(data.countries, []);
+  assert.equal(data.total_opportunities, 0);
+  assert.equal(Object.hasOwn(data, "scholarships"), false);
+  assert.match(db.statements.at(-1).sql, /SELECT destination_country, COUNT\\(\\*\\) AS opportunity_count/);
+  assert.match(db.statements.at(-1).sql, /publication_status = 'published'/);
+  assert.match(db.statements.at(-1).sql, /verification_status = 'verified'/);
+});
+
+test("free users cannot retrieve a scholarship detail or institution identity", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/scholarships/example-id"), { DB: db });
+  assert.equal(response.status, 402);
+  const data = await response.json();
+  assert.equal(data.code, "PREMIUM_MEMBERSHIP_REQUIRED");
+  assert.equal(db.statements.some(statement => statement.sql.includes("SELECT id, title, provider")), false);
 });
 
 test("unsupported public study-level filters are rejected", async () => {
