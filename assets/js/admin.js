@@ -126,6 +126,12 @@ async function checklistPanel(item,host){
  const summary=document.createElement("summary");summary.textContent="Verification checklist";details.append(summary);
  const form=document.createElement("div");form.style.minWidth="280px";form.style.padding="8px 0";
  let existing={};try{const data=await api("/api/admin/scholarships/"+item.id+"/verification-checklist");for(const c of data.checks||[])existing[c.check_key]=c;}catch(error){msg("list-message",error.message,"error");}
+ const completed=verificationItems.filter(([key])=>existing[key]&&["confirmed","not_applicable"].includes(existing[key].decision)&&existing[key].evidence_url&&existing[key].evidence_excerpt).length;
+ const progress=document.createElement("p");progress.className="help";progress.setAttribute("role","status");
+ progress.textContent=completed+"/7 evidence checks complete"+(completed===7?" · ready for manual verification review":" · verification and publication remain blocked");
+ progress.style.fontWeight="700";progress.style.margin="8px 0";
+ summary.textContent="Verification checklist · "+completed+"/7 complete";
+ details.append(progress);
  const controls=[];
  for(const [key,label] of verificationItems){
   const section=document.createElement("div");section.style.borderTop="1px solid #ddd";section.style.padding="8px 0";
@@ -145,8 +151,13 @@ async function checklistPanel(item,host){
     if(!c.url.value.trim()||!c.excerpt.value.trim())throw new Error("Add an official evidence URL and excerpt for all seven checklist items.");
     await api("/api/admin/scholarships/"+item.id+"/verification-checklist",{method:"POST",body:{check_key:c.key,decision:c.select.value,evidence_url:c.url.value.trim(),evidence_excerpt:c.excerpt.value.trim(),reviewer_notes:c.notes.value.trim()}});
    }
-   msg("list-message","All seven checklist decisions saved. You can now mark the scholarship verified only if every item is confirmed or not applicable.","success");
-  }catch(error){msg("list-message",error.message,"error");}
+   msg("list-message","All seven checklist decisions saved. Refreshing the checklist progress…","success");
+   const saved=await api("/api/admin/scholarships/"+item.id+"/verification-checklist");
+   const byKey=Object.fromEntries((saved.checks||[]).map(check=>[check.check_key,check]));
+   const count=verificationItems.filter(([key])=>byKey[key]&&["confirmed","not_applicable"].includes(byKey[key].decision)&&byKey[key].evidence_url&&byKey[key].evidence_excerpt).length;
+   progress.textContent=count+"/7 evidence checks complete"+(count===7?" · ready for manual verification review":" · verification and publication remain blocked");
+   summary.textContent="Verification checklist · "+count+"/7 complete";
+  }catch(error){msg("list-message",error.message+" Any earlier checklist items in this save were retained; reopen the checklist to review progress.","error");}
   finally{save.disabled=false;}
  });
  form.append(save);details.append(form);host.append(details);
