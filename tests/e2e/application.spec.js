@@ -59,6 +59,7 @@ test("directory displays an honest empty state and submits search filters", asyn
     };
   });
 
+  page.on("pageerror", error => console.log("DIRECTORY_PAGE_ERROR:", error.message));
   await page.goto("/directory.html");
   await expect(page.locator("#status")).toContainText("No published verified scholarships");
   await page.locator("#q").fill("computer science");
