@@ -17,7 +17,9 @@ This guide covers controlled development testing. For a limited supervised sessi
 - Development API: https://api.fundafricascholars.com
 - API health: https://api.fundafricascholars.com/api/health
 - The development Worker deployment, D1 target inspection, live authentication smoke test, website/API health, CORS and public scholarship endpoint checks have passed in GitHub Actions.
-- Email verification/password recovery code exists, but email delivery is not live until the sender domain/provider are configured, migration 0009 is applied and end-to-end email tests pass.
+- Resend sender domain and sending DNS records are verified; the restricted `RESEND_API_KEY`, `EMAIL_FROM` and `APP_BASE_URL` are configured on the development-configured Worker.
+- Development D1 migration 0009 has been applied and schema verification passed.
+- Owner manually confirmed email verification links now open correctly and password recovery works for synthetic student and admin accounts. Token expiry, single-use, rate-limit and session-revocation edge cases still require dedicated verification.
 - Production deployment and payment processing are disabled.
 
 ## Browser smoke test
@@ -42,7 +44,7 @@ Run in current Chrome, Firefox and Edge where available. Repeat key layout check
 6. Edit the synthetic profile and preferences; save and reload to confirm persistence.
 7. Sign out and confirm protected dashboard data is no longer accessible.
 8. Try an incorrect password and confirm the error is clear without exposing account secrets.
-9. After email setup is complete, test verification request/confirmation and password reset using controlled test inboxes. Check expiry, single use, generic reset responses, rate limits and session revocation.
+9. Owner has confirmed verification request/confirmation and password reset using controlled test accounts. Still test expiry, single use, generic reset responses, rate limits and session revocation.
 
 ### Admin workflow (owner-controlled synthetic account)
 
