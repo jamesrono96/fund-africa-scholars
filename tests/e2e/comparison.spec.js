@@ -17,18 +17,24 @@ const scholarships = [1, 2, 3, 4].map((n) => ({
 }));
 
 test("students can compare up to three scholarships and clear the comparison", async ({ page }) => {
-  await page.route("**/*", route => {
-    const url = route.request().url();
-    if (url.includes("recommendations")) {
-      return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Sign in required" }) });
-    }
-    if (!url.includes("scholarships")) return route.continue();
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ scholarships, has_more: false })
-    });
-  });
+  await page.addInitScript((items) => {
+    window.FAS_API_BASE = window.location.origin;
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.includes("/api/scholarships")) {
+        return Promise.resolve(new Response(JSON.stringify({ scholarships: items, has_more: false }), {
+          status: 200, headers: { "content-type": "application/json" }
+        }));
+      }
+      if (url.includes("/api/student/recommendations")) {
+        return Promise.resolve(new Response(JSON.stringify({ error: "Sign in required" }), {
+          status: 401, headers: { "content-type": "application/json" }
+        }));
+      }
+      return originalFetch(input, options);
+    };
+  }, scholarships);
 
   await page.goto("/directory.html");
   await expect(page.getByRole("heading", { name: "Opportunity 1" })).toBeVisible();
