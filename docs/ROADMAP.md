@@ -68,7 +68,7 @@ The repository remains the development workspace. The development Worker and D1 
 - [x] Verification required before publication
 - [x] Admin action audit-log foundation
 - [x] Configure development database
-- [ ] Securely promote the owner's admin account
+- [x] Securely promote the owner's admin account in development D1; owner confirmed the admin dashboard works on 29 November 2026
 - [x] Read-only admin user directory with membership status and bounded pagination
 - [x] Read-only admin audit-log viewer API with actor context and bounded pagination
 - [x] Strict pagination validation and student-role denial regression tests for admin read APIs
