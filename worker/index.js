@@ -311,6 +311,7 @@ async function authRequestVerification(request, env) {
   if (user.email_verified_at) return json({ ok: true, message: "This email address is already verified." });
   const key = "verify:" + user.id;
   if (await rateLimited(env.DB, key)) return json({ error: "Too many requests. Please try again later." }, 429);
+  await recordFailure(env.DB, key);
   try {
     const token = await issueAuthToken(env.DB, user.id, "email_verification", 30 * 60);
     const base = env.APP_BASE_URL || "https://fundafricascholars.com";
@@ -335,16 +336,16 @@ async function authConfirmVerification(request, env) {
   const token = parsed.body.token;
   if (typeof token !== "string" || token.length < 20 || token.length > 128) return json({ error: "This verification link is invalid or expired." }, 400);
   const tokenHash = await sha256(token);
+  const now = new Date().toISOString();
   const row = await env.DB.prepare(`
-    SELECT id,user_id FROM auth_tokens
+    UPDATE auth_tokens SET consumed_at = ?
     WHERE token_hash = ? AND purpose = 'email_verification'
-      AND consumed_at IS NULL AND expires_at > ? LIMIT 1
-  `).bind(tokenHash, new Date().toISOString()).first();
+      AND consumed_at IS NULL AND expires_at > ?
+    RETURNING id,user_id
+  `).bind(now, tokenHash, now).first();
   if (!row) return json({ error: "This verification link is invalid or expired." }, 400);
   await env.DB.prepare("UPDATE users SET email_verified_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-    .bind(new Date().toISOString(), row.user_id).run();
-  await env.DB.prepare("UPDATE auth_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL")
-    .bind(new Date().toISOString(), row.id).run();
+    .bind(now, row.user_id).run();
   return json({ ok: true, message: "Your email address has been verified." });
 }
 
@@ -387,14 +388,15 @@ async function authResetPassword(request, env) {
     return json({ error: "Your new password must be 12–128 characters long." }, 400);
   }
   const tokenHash = await sha256(token);
+  const now = new Date().toISOString();
   const row = await env.DB.prepare(`
-    SELECT id,user_id FROM auth_tokens
+    UPDATE auth_tokens SET consumed_at = ?
     WHERE token_hash = ? AND purpose = 'password_reset'
-      AND consumed_at IS NULL AND expires_at > ? LIMIT 1
-  `).bind(tokenHash, new Date().toISOString()).first();
+      AND consumed_at IS NULL AND expires_at > ?
+    RETURNING id,user_id
+  `).bind(now, tokenHash, now).first();
   if (!row) return json({ error: "This reset link is invalid or expired." }, 400);
   const passwordRecord = await hashPassword(password);
-  const now = new Date().toISOString();
   await env.DB.prepare("UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
     .bind(passwordRecord.encoded, row.user_id).run();
   await env.DB.prepare("UPDATE auth_tokens SET consumed_at = ? WHERE user_id = ? AND consumed_at IS NULL")
