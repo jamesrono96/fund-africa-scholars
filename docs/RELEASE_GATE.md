@@ -42,7 +42,7 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 - [ ] Configure automated database backups, retention, monitoring and incident-response contacts; rehearse a restore using [the operations runbook](OPERATIONS_RUNBOOK.md)
 - [ ] Owner approves the initial official source list and review cadence ([source policy](SCHOLARSHIP_SOURCE_POLICY.md))
 - [ ] Populate the directory only with genuine opportunities checked against official sources
-- [ ] Confirm the owner administrator account is securely promoted in the private development database and review the admin workflow
+- [x] Confirm the owner administrator account is securely promoted in the private development database and review the admin workflow (owner confirmed admin dashboard works on 29 November 2026)
 - [ ] Test student and administrator workflows with synthetic accounts and records, including the new admin read-only tables and deadline watch
 - [ ] Complete supervised pilot feedback review and delete pilot accounts/data when no longer needed
 
