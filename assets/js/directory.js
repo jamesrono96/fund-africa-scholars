@@ -48,6 +48,25 @@ function render(items, rootId="results", countId="count"){
  }
 }
 
+function renderCountryCounts(countries,total){
+ const root=$("results");root.replaceChildren();
+ $("count").textContent=total+" verified opportunities across "+countries.length+" destinations";
+ $("pagination").hidden=true;
+ $("compare-panel").hidden=true;
+ if(!countries.length){root.append(node("div","No verified opportunities are currently listed for this selection. Try another destination.","empty"));return;}
+ for(const country of countries){
+  const card=node("article",undefined,"card country-count-card");
+  card.append(node("span","DESTINATION","tag"));
+  card.append(node("h3",country.destination_country||"Other destination"));
+  const count=node("p",String(country.opportunity_count)+" scholarship "+(country.opportunity_count===1?"opportunity":"opportunities")+" available","country-count-number");
+  card.append(count);
+  card.append(node("p","School and scholarship names are reserved for verified lifetime members.","summary"));
+  const link=node("a","Join / sign in to unlock schools","official");
+  link.href="account.html?mode=register#register-form";
+  card.append(link);
+  root.append(card);
+ }
+}
 function toggleComparison(item){
  const key=String(item.id);
  if(comparison.has(key))comparison.delete(key);
@@ -115,11 +134,17 @@ async function search(event, offset=0){
  const sequence=++searchSequence;
  $("status").textContent="Searching verified listings…";$("count").textContent="";$("results").replaceChildren(node("div","Searching…","empty"));
  try{
-  const response=await fetch(API_BASE+"/api/scholarships?"+params.toString(),{headers:{Accept:"application/json"},credentials:"omit",signal:controller.signal});
+  const response=await fetch(API_BASE+"/api/scholarships?"+params.toString(),{headers:{Accept:"application/json"},credentials:"include",signal:controller.signal});
   if(sequence!==searchSequence)return;
   if(!response.ok)throw new Error(response.status===404?"The scholarship API is not connected yet.":"Scholarship listings are temporarily unavailable.");
   const data=await response.json();
   if(sequence!==searchSequence)return;
+  if(data.access==="country_counts"){
+   hasMore=false;
+   renderCountryCounts(Array.isArray(data.countries)?data.countries:[],Number(data.total_opportunities)||0);
+   $("status").textContent=data.message||"Free preview: opportunity counts by destination. Join as a lifetime member to reveal school names and full details.";
+   return;
+  }
   const items=Array.isArray(data.scholarships)?data.scholarships:[];
   hasMore=Boolean(data.has_more);
   render(items);

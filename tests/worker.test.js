@@ -121,7 +121,7 @@ test("unverified student accounts cannot access student features", async () => {
   class UnverifiedStudentDB extends StudentMockD1 {
     prepare(sql) {
       const prepared = super.prepare(sql);
-      if (!sql.includes("FROM sessions JOIN users")) return prepared;
+      if (!sql.includes("FROM sessions") && sql.includes("JOIN users")) return prepared;
       return {
         bind: (...values) => { prepared.bind(...values); return {
           first: async () => ({ id: "student-1", email: "student@example.test", full_name: "Test Student", email_verified_at: null }),
@@ -203,13 +203,56 @@ test("source updates reject unsupported fields and invalid check intervals", asy
   }
 });
 
-test("public scholarship queries are restricted to verified published records", async () => {
+test("free public scholarship search reveals only opportunity counts by country", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships?limit=10"), { DB: db });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { scholarships: [], count: 0, limit: 10, offset: 0, has_more: false });
-  assert.match(db.statements[0].sql, /publication_status = 'published'/);
-  assert.match(db.statements[0].sql, /verification_status = 'verified'/);
+  const data = await response.json();
+  assert.equal(data.access, "country_counts");
+  assert.deepEqual(data.countries, []);
+  assert.equal(data.total_opportunities, 0);
+  assert.equal(Object.hasOwn(data, "scholarships"), false);
+  assert.ok(db.statements.at(-1).sql.includes("SELECT destination_country, COUNT(*) AS opportunity_count"));
+  assert.match(db.statements.at(-1).sql, /publication_status = 'published'/);
+  assert.match(db.statements.at(-1).sql, /verification_status = 'verified'/);
+});
+
+test("free users cannot retrieve a scholarship detail or institution identity", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/scholarships/example-id"), { DB: db });
+  assert.equal(response.status, 402);
+  const data = await response.json();
+  assert.equal(data.code, "PREMIUM_MEMBERSHIP_REQUIRED");
+  assert.equal(db.statements.some(statement => statement.sql.includes("SELECT id, title, provider")), false);
+});
+
+test("verified lifetime members can retrieve full scholarship details", async () => {
+  class MemberDB extends MockD1 {
+    prepare(sql) {
+      const prepared = {
+        bind: (...values) => { this.statements.push({ sql, values }); return prepared; },
+        first: async () => {
+          if (sql.includes("FROM sessions") && sql.includes("JOIN users")) return {
+            id: "member-1", role: "student", email_verified_at: "2026-11-29T00:00:00.000Z"
+          };
+          if (sql.includes("FROM memberships m")) return { id: "membership-1" };
+          if (sql.includes("SELECT id, title, provider")) return {
+            id: "scholarship-1", title: "Test Scholarship", provider: "Example University"
+          };
+          return null;
+        },
+        all: async () => ({ results: [] }),
+        run: async () => ({ meta: { changes: 0 } })
+      };
+      return prepared;
+    }
+  }
+  const response = await worker.fetch(request("/api/scholarships/scholarship-1", {
+    headers: { cookie: "fas_session=member-token" }
+  }), { DB: new MemberDB() });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.scholarship.provider, "Example University");
 });
 
 test("unsupported public study-level filters are rejected", async () => {
@@ -640,13 +683,15 @@ test("scheduled discovery safely skips when D1 is unavailable", async () => {
 });
 
 
-test("public scholarship pagination validates offsets and uses an extra row to detect next page", async () => {
+test("free scholarship count preview does not paginate individual institution records", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships?limit=20&offset=40"), { DB: db });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { scholarships: [], count: 0, limit: 20, offset: 40, has_more: false });
-  assert.match(db.statements[0].sql, /LIMIT \? OFFSET \?/);
-  assert.deepEqual(db.statements[0].values.slice(-2), [21, 40]);
+  const data = await response.json();
+  assert.equal(data.access, "country_counts");
+  assert.deepEqual(data.countries, []);
+  assert.equal(data.total_opportunities, 0);
+  assert.doesNotMatch(db.statements.at(-1).sql, /LIMIT \\? OFFSET \\?/);
 });
 
 test("public scholarship pagination rejects invalid offsets", async () => {

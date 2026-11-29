@@ -4,7 +4,8 @@ This checklist separates completed development work from provider setup, legal r
 
 ## Completed development foundations
 
-- [x] Public landing page, scholarship directory, detail pages and accessible comparison of up to three opportunities
+- [x] Public landing page, scholarship directory, country-level opportunity-count preview and accessible comparison of up to three member opportunities
+- [x] Free visitors receive only aggregated verified opportunity counts by destination; institution names, scholarship titles, individual details and official application links are returned only to verified lifetime members
 - [x] Student registration/login foundation, profile, saved opportunities and application tracker
 - [x] Admin scholarship management, evidence-based verification gate, read-only user directory and audit viewer
 - [x] Official-source discovery queue with human approval; no automatic verification or publishing
@@ -17,6 +18,8 @@ This checklist separates completed development work from provider setup, legal r
 - [x] Live development authentication smoke test passed: registration, session, current-user, login and logout
 - [x] Canonical URLs, social metadata, robots.txt and sitemap updated for fundafricascholars.com
 - [x] Owner confirmed the admin dashboard works (29 November 2026)
+- [x] Mobile homepage, directory and scholarship pages expose a Register / sign in route; registration tab opens directly from the CTA
+- [x] Responsive browser checks cover all ten pages at six viewport widths (360, 390, 430, 768, 1024 and 1440 pixels)
 
 Latest verified application commit: c096ff4e619370a272be9a7d5d4f7a57ca4bcec1. The development Worker deployment and live smoke checks were completed successfully on the preceding backend commit 2349ba1028fb4db3a726f6036fe74e52011d20ef. The later application commit passed validation, CodeQL and Pages preview. These are development checks, not production approval.
 

@@ -20,7 +20,7 @@ const verifiedScholarship = {
   }
 };
 
-test("scholarship detail renders verified information and links only to its HTTPS source", async ({ page }) => {
+test("verified lifetime member sees full scholarship information and official source link", async ({ page }) => {
   await page.route(`${API}/api/scholarships/verified-test-1`, route =>
     route.fulfill({
       status: 200,
@@ -43,6 +43,26 @@ test("scholarship detail renders verified information and links only to its HTTP
   await expect(page.locator("#official-link")).toHaveAttribute("rel", "noopener noreferrer");
 });
 
+test("free visitor sees an unlock notice and never receives the institution name", async ({ page }) => {
+  await page.route(`${API}/api/scholarships/verified-test-1`, route =>
+    route.fulfill({
+      status: 402,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: "Join as a verified lifetime member to reveal the school, scholarship title and full opportunity details.",
+        code: "PREMIUM_MEMBERSHIP_REQUIRED"
+      })
+    })
+  );
+  await page.goto("/scholarship.html?id=verified-test-1");
+  await expect(page.getByRole("heading", { name: "Unlock school and scholarship details" })).toBeVisible();
+  await expect(page.locator("#provider")).toContainText("Verified lifetime membership required");
+  await expect(page.locator("#description")).toContainText("number of verified opportunities");
+  await expect(page.locator("#provider")).not.toContainText("Example International University");
+  await expect(page.locator(".side").getByRole("link", { name: "Register / sign in" })).toHaveAttribute("href", "account.html?mode=register#register-form");
+  await expect(page.locator("#official-link")).toBeHidden();
+ });
+
 test("scholarship detail gives a helpful message when no identifier is supplied", async ({ page }) => {
   await page.goto("/scholarship.html");
 
@@ -51,7 +71,7 @@ test("scholarship detail gives a helpful message when no identifier is supplied"
   await expect(page.locator("#official-link")).toBeHidden();
 });
 
-test("scholarship detail layout fits a narrow mobile viewport without horizontal overflow", async ({ page }) => {
+test("member scholarship detail layout fits a narrow mobile viewport without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route(`${API}/api/scholarships/verified-test-1`, route =>
     route.fulfill({
@@ -73,7 +93,7 @@ test("scholarship detail layout fits a narrow mobile viewport without horizontal
   await expect(page.locator("#track-button")).toBeVisible();
 });
 
-test("scholarship detail hides a non-HTTPS provider link", async ({ page }) => {
+test("member scholarship detail hides a non-HTTPS provider link", async ({ page }) => {
   const unsafe = structuredClone(verifiedScholarship);
   unsafe.scholarship.official_url = "javascript:alert(1)";
   await page.route(`${API}/api/scholarships/verified-test-1`, route =>

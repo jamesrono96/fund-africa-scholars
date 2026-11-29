@@ -41,6 +41,25 @@ test.describe("responsive page smoke checks", () => {
     }
   }
 
+  test("home page exposes registration and student portal access on phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Register / sign in" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore opportunities" })).toBeVisible();
+    await page.route("https://api.fundafricascholars.com/api/auth/me", route =>
+      route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Not signed in." }) })
+    );
+    await page.getByRole("link", { name: "Register / sign in" }).click();
+    await expect(page).toHaveURL(/mode=register/);
+    await expect(page.locator("#register-form")).toBeVisible();
+  });
+
+  test("directory exposes registration navigation on phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/directory.html");
+    await expect(page.getByRole("link", { name: "Register / sign in" })).toBeVisible();
+  });
+
   test("account form exposes labelled sign-in fields and accessible status on phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/account.html", { waitUntil: "domcontentloaded" });

@@ -8,10 +8,11 @@
 A lifetime membership costs USD $5 as a single payment. It is not a recurring subscription, has no automatic renewal and does not expire after a fixed number of months. The payment provider may display or settle an equivalent amount in another supported currency; any conversion, taxes or provider fees must be disclosed at checkout before the customer confirms payment.
 
 ## 2. Free access
-Visitors may browse, search, view scholarship details and follow official scholarship application links without paying.
+Visitors may browse, search and view the number of verified opportunities available in each destination country without paying. School/university identities, individual scholarship titles, full opportunity details and official application links are reserved for verified lifetime members.
 
 ## 3. Lifetime member features
 After the platform verifies a successful payment and activates the account, lifetime members receive:
+- Reveal school, university and scholarship identities, full opportunity details and official application links.
 - Save/bookmark scholarships.
 - Application tracking.
 - Deadline watch and in-dashboard reminders.

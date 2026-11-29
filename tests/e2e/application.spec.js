@@ -47,7 +47,10 @@ test("directory displays an honest empty state and submits search filters", asyn
       if (url.includes("/api/scholarships")) {
         window.__lastScholarshipRequest = url;
         return Promise.resolve(new Response(JSON.stringify({
-          scholarships: [], count: 0, limit: 20, offset: 0, has_more: false
+          access: "country_counts",
+          countries: [{ destination_country: "Canada", opportunity_count: 7 }],
+          total_opportunities: 7,
+          message: "Free preview shows opportunity counts by destination."
         }), { status: 200, headers: { "content-type": "application/json" } }));
       }
       if (url.includes("/api/student/recommendations")) {
@@ -61,7 +64,7 @@ test("directory displays an honest empty state and submits search filters", asyn
 
   page.on("pageerror", error => console.log("DIRECTORY_PAGE_ERROR:", error.message));
   await page.goto("/directory.html");
-  await expect(page.locator("#status")).toContainText("No published verified scholarships");
+  await expect(page.locator("#status")).toContainText("Free preview");
   await page.locator("#q").fill("computer science");
   await page.locator("#country").fill("Canada");
   await page.locator("#level").selectOption("Masters");
@@ -70,7 +73,9 @@ test("directory displays an honest empty state and submits search filters", asyn
   const requestedUrl = await page.evaluate(() => window.__lastScholarshipRequest);
   expect(requestedUrl).toContain("country=Canada");
   expect(requestedUrl).toContain("level=Masters");
-  await expect(page.locator("#results")).toContainText("No verified scholarships match");
+  await expect(page.locator("#results")).toContainText("7 scholarship opportunities");
+  await expect(page.locator("#results")).not.toContainText("Example University");
+  await expect(page.locator("#results a")).toHaveAttribute("href", "account.html?mode=register#register-form");
 });
 
 test("student can register and sign out in the account interface", async ({ page }) => {
