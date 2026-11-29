@@ -33,7 +33,7 @@ The repository remains the development workspace. The development Worker and D1 
 - [x] Logout and current-session endpoint
 - [x] Basic login/registration rate-limit foundation
 - [x] Apply base schema and numbered migrations to development D1; GitHub Actions verified expected tables
-- [ ] Select and configure an email delivery provider; implement email verification and password reset
+- [x] Implement Resend-backed email verification and password reset endpoints, hashed one-time tokens, expiry, rate limits and session revocation; [ ] configure provider/domain, apply migration 0009 and complete live email tests
 - [ ] Validate cross-site cookie behavior and complete CSRF/production security review
 - [x] Student profile and study-destination preferences API and dashboard interface
 - [x] Private recommendations for verified scholarships matching preferred destinations
