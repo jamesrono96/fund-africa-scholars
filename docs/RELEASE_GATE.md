@@ -28,8 +28,8 @@ Owner confirmations are collected in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 - [ ] Confirm premium features remain locked; do not create fake payment records or paid memberships
 
 ## Requirements before general real-student use
-- [ ] Choose a transactional email provider and configure its API token as a Cloudflare Worker secret (never commit it)
-- [ ] Implement and test email verification and password reset end-to-end using that provider
+- [x] Implement transactional email verification and password recovery endpoints/pages with hashed, expiring, single-use tokens and reset session revocation\n- [ ] Choose/configure Resend sender domain and API token as a Cloudflare Worker secret (never commit it)\n- [ ] Apply development migration 0009 and complete end-to-end email delivery tests
+- [ ] Complete live email verification and password reset end-to-end tests using the configured provider
 - [ ] Configure the sender domain and verify SPF, DKIM and DMARC with the selected provider
 - [x] Purchase and configure `fundafricascholars.com` for the website; HTTPS is enforced on the GitHub Pages custom domain
 - [ ] Deploy and verify the development API custom hostname `api.fundafricascholars.com`; test session persistence and CORS from the website origin
