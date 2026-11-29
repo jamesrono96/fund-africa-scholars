@@ -54,8 +54,11 @@
       const id = item.scholarship_id || item.id;
       if (id && item.application_deadline) byId.set(id, item);
     }
+    // Deadlines are calendar dates, so compare against the visitor's local date.
     const today = new Date();
-    const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    const todayLocal = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+    const [todayYear, todayMonth, todayDay] = todayLocal.split("-").map(Number);
+    const todayUtc = Date.UTC(todayYear, todayMonth - 1, todayDay);
     const entries = [...byId.values()].map(item => {
       const raw = String(item.application_deadline || "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
@@ -140,11 +143,17 @@
         select.append(option);
       }
       select.addEventListener("change", async () => {
+        const previous = item.status;
+        const next = select.value;
+        select.disabled = true;
         try {
-          await api("/api/student/applications/" + encodeURIComponent(item.id), { method: "PATCH", body: { status: select.value } });
-          item.status = select.value;
+          await api("/api/student/applications/" + encodeURIComponent(item.id), { method: "PATCH", body: { status: next } });
+          item.status = next;
           message("Application status updated.");
-        } catch (error) { message(error.message, true); }
+        } catch (error) {
+          select.value = previous;
+          message(error.message, true);
+        } finally { select.disabled = false; }
       });
       const notes = document.createElement("textarea");
       notes.maxLength = 2000;
@@ -153,11 +162,13 @@
       const save = node("button", "btn secondary", "Save notes");
       save.type = "button";
       save.addEventListener("click", async () => {
+        save.disabled = true;
         try {
           await api("/api/student/applications/" + encodeURIComponent(item.id), { method: "PATCH", body: { notes: notes.value } });
           item.notes = notes.value;
           message("Your notes have been saved.");
         } catch (error) { message(error.message, true); }
+        finally { save.disabled = false; }
       });
       actions.append(select);
       card.append(actions, notes, save);
