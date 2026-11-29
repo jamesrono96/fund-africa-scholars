@@ -1,27 +1,47 @@
 import { test, expect } from "@playwright/test";
 
 const publicPages = [
-  { path: "/", heading: "Make your global education dream a reality." },
-  { path: "/directory.html", heading: "Find funding for your next chapter." },
-  { path: "/account.html", heading: "Your scholarship journey starts here." },
-  { path: "/dashboard.html", heading: "Your scholarship dashboard" },
-  { path: "/admin.html", heading: "Scholarship administration" }
+  "/",
+  "/404.html",
+  "/account.html",
+  "/admin.html",
+  "/dashboard.html",
+  "/directory.html",
+  "/forgot-password.html",
+  "/reset-password.html",
+  "/scholarship.html",
+  "/verify-email.html"
+];
+
+const viewports = [
+  { name: "small phone", width: 360, height: 800 },
+  { name: "standard phone", width: 390, height: 844 },
+  { name: "large phone", width: 430, height: 932 },
+  { name: "tablet portrait", width: 768, height: 1024 },
+  { name: "small laptop", width: 1024, height: 768 },
+  { name: "desktop", width: 1440, height: 900 }
 ];
 
 test.describe("responsive page smoke checks", () => {
   for (const item of publicPages) {
-    test(`${item.path} renders at mobile width without horizontal page overflow`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(item.path, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("body")).toBeVisible();
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth
-      );
-      expect(overflow, "page should not require horizontal scrolling").toBeLessThanOrEqual(1);
-    });
+    for (const viewport of viewports) {
+      test(`${item} renders at ${viewport.name} width without page overflow`, async ({ page }) => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.goto(item, { waitUntil: "domcontentloaded" });
+        await expect(page.locator("body")).toBeVisible();
+        const dimensions = await page.evaluate(() => ({
+          viewport: document.documentElement.clientWidth,
+          content: document.documentElement.scrollWidth
+        }));
+        expect(
+          dimensions.content - dimensions.viewport,
+          `${item} should not overflow horizontally at ${viewport.width}px`
+        ).toBeLessThanOrEqual(1);
+      });
+    }
   }
 
-  test("account form exposes labelled sign-in fields and accessible status", async ({ page }) => {
+  test("account form exposes labelled sign-in fields and accessible status on phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/account.html", { waitUntil: "domcontentloaded" });
     await expect(page.getByLabel("Email address").first()).toBeVisible();
@@ -29,7 +49,7 @@ test.describe("responsive page smoke checks", () => {
     await expect(page.locator("#auth-message")).toHaveAttribute("aria-live", "polite");
   });
 
-  test("scholarship directory exposes labelled search filters and live status", async ({ page }) => {
+  test("scholarship directory exposes labelled search filters and live status on phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/directory.html", { waitUntil: "domcontentloaded" });
     await expect(page.getByLabel("Keyword or subject")).toBeVisible();
