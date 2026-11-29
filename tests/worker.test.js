@@ -117,6 +117,27 @@ test("logout revokes the current session for the configured application origin",
   assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
 });
 
+test("unverified student accounts cannot access student features", async () => {
+  class UnverifiedStudentDB extends StudentMockD1 {
+    prepare(sql) {
+      const prepared = super.prepare(sql);
+      if (!sql.includes("FROM sessions JOIN users")) return prepared;
+      return {
+        bind: (...values) => { prepared.bind(...values); return {
+          first: async () => ({ id: "student-1", email: "student@example.test", full_name: "Test Student", email_verified_at: null }),
+          all: prepared.all,
+          run: prepared.run
+        }; }
+      };
+    }
+  }
+  const response = await worker.fetch(studentRequest("/api/student/profile", "GET"), {
+    DB: new UnverifiedStudentDB(), APP_ORIGIN: "https://app.example.test"
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, "EMAIL_VERIFICATION_REQUIRED");
+});
+
 test("student endpoints require an authenticated session", async () => {
   const response = await worker.fetch(request("/api/student/saved"), { DB: new MockD1() });
   assert.equal(response.status, 401);
@@ -139,7 +160,7 @@ test("admin can deactivate an official discovery source", async () => {
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
         first: async () => {
-          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin" };
+          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" };
           if (sql.includes("SELECT id FROM scholarship_sources")) return { id: "123e4567-e89b-12d3-a456-426614174000" };
           return null;
         },
@@ -165,7 +186,7 @@ test("source updates reject unsupported fields and invalid check intervals", asy
     prepare(sql) {
       const prepared = {
         bind: (...values) => { this.statements.push({sql,values}); return prepared; },
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : { id: "source-1" },
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : { id: "source-1" },
         all: async () => ({ results: [] }),
         run: async () => ({ meta: { changes: 1 } })
       };
@@ -206,7 +227,7 @@ test("publishing requires a previously saved verified state", async () => {
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
         first: async () => {
-          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin" };
+          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" };
           if (sql.includes("SELECT id,verification_status,publication_status")) {
             return { id: "123e4567-e89b-12d3-a456-426614174000", verification_status: "pending", publication_status: "draft" };
           }
@@ -240,7 +261,7 @@ test("changing an official source requires resetting verification and publicatio
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
         first: async () => {
-          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin" };
+          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" };
           if (sql.includes("SELECT id,verification_status,publication_status")) {
             return { id: "123e4567-e89b-12d3-a456-426614174000", verification_status: "verified", publication_status: "published" };
           }
@@ -286,7 +307,7 @@ class StudentMockD1 extends MockD1 {
       bind: (...values) => { statement.values = values; return prepared; },
       first: async () => {
         if (sql.includes("FROM sessions JOIN users")) return {
-          id: "student-1", email: "student@example.test", full_name: "Test Student", country_of_residence: "Kenya", preferred_destinations: '["Canada"]'
+          id: "student-1", email: "student@example.test", full_name: "Test Student", country_of_residence: "Kenya", email_verified_at: "2026-11-29T00:00:00.000Z", preferred_destinations: '["Canada"]'
         };
         if (sql.includes("FROM scholarships WHERE id =")) return null;
         if (sql.includes("FROM applications WHERE id = ? AND user_id = ?")) return null;
@@ -685,7 +706,7 @@ test("admin user directory is authenticated, paginated and includes membership s
       const statement = { sql, values: [] }; this.statements.push(statement);
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => sql.includes("LEFT JOIN memberships")
           ? { results: [{ id: "student-1", email: "student@example.test", membership_status: null }] }
           : { results: [] },
@@ -711,7 +732,7 @@ test("admin user directory rejects invalid pagination", async () => {
     prepare(sql) {
       const prepared = {
         bind: () => prepared,
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => ({ results: [] }),
         run: async () => ({ meta: { changes: 0 } })
       };
@@ -730,7 +751,7 @@ test("admin audit log is authenticated and returns actor context", async () => {
       const statement = { sql, values: [] }; this.statements.push(statement);
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => sql.includes("FROM audit_logs")
           ? { results: [{ action: "scholarship.updated", actor_email: "admin@example.test" }] }
           : { results: [] },
@@ -761,7 +782,7 @@ test("admin pagination rejects partially numeric query values", async () => {
     prepare(sql) {
       const prepared = {
         bind: () => prepared,
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => ({ results: [] }),
         run: async () => ({ meta: { changes: 0 } })
       };

@@ -16,6 +16,45 @@ section{padding:72px 0}.heading{max-width:650px;margin-bottom:30px}.kicker{font-
 @media(max-width:800px){.hero-grid,.pricing{grid-template-columns:1fr}.art{min-height:280px}.searchgrid{grid-template-columns:1fr 1fr}.cards,.steps{grid-template-columns:1fr 1fr}.links a:not(.navbtn){display:none}}
 @media(max-width:520px){.wrap{width:calc(100% - 28px)}.hero{padding:55px 0}.searchgrid,.cards,.steps{grid-template-columns:1fr}.nav{height:68px}.navbtn{font-size:12px;padding:9px 11px}section{padding:55px 0}.art{transform:scale(.88);margin:-10px 0}}
 </style>
+<style>
+/* Responsive baseline: keep every page and control usable on phones and tablets. */
+html{width:100%;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}
+body{width:100%;max-width:100%;overflow-x:hidden}
+img,svg,video,canvas,iframe{max-width:100%;height:auto}
+input,select,textarea,button{max-width:100%;font:inherit}
+button,a,.btn,.submit{touch-action:manipulation}
+:focus-visible{outline:3px solid #8bbd56;outline-offset:2px}
+.tablewrap,.table-wrap,.table-container{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){
+ .wrap{width:min(100% - 24px,100%)!important}
+ .main,main{padding-top:24px!important;padding-bottom:40px!important}
+ .nav{height:auto!important;min-height:60px;padding:12px 0;gap:12px;flex-wrap:wrap}
+ .nav a{overflow-wrap:anywhere}
+ .heading{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+ .heading .btn,.heading>a{align-self:flex-start}
+ .grid{grid-template-columns:minmax(0,1fr)!important}
+ .full{grid-column:auto!important}
+ .panel,.card,.item{padding:16px!important;min-width:0}
+ .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .tab{min-width:0;padding:11px 8px;white-space:normal}
+ .actions{align-items:stretch}
+ .actions>*{max-width:100%}
+ input,select,textarea{width:100%;min-width:0;font-size:16px!important}
+ button,.btn,.submit{min-height:44px}
+ .tablewrap table,.table-wrap table,.table-container table{min-width:680px}
+ .profile-form,.list,.destinations{grid-template-columns:minmax(0,1fr)!important}
+ .membership{margin:14px 0;padding:14px}
+ h1{font-size:clamp(26px,8vw,36px)!important;overflow-wrap:anywhere}
+}
+@media(max-width:420px){
+ .wrap{width:calc(100% - 20px)!important}
+ .nav{align-items:flex-start}
+ .tabs{grid-template-columns:1fr}
+ .panel,.card{border-radius:11px!important}
+ .actions{flex-direction:column}
+ .actions button,.actions select{width:100%}
+}
+</style>
 </head>
 <body>
 <header><div class="wrap nav"><a class="brand" href="#"><span class="mark">F</span><span>Fund Africa Scholars</span></a><nav class="links"><a href="directory.html">Scholarship directory</a><a href="#how">How it works</a><a href="#membership">Membership</a><a href="account.html">Student account</a><a class="navbtn" href="directory.html">Explore opportunities</a></nav></div></header>

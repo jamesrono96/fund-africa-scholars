@@ -55,7 +55,7 @@ async function signedInUser(request, db) {
   if (!token || token.length > 128) return null;
   const tokenHash = await sha256(token);
   return await db.prepare(`
-    SELECT users.id, users.email, users.full_name, users.country_of_residence, users.preferred_destinations
+    SELECT users.id, users.email, users.full_name, users.country_of_residence, users.preferred_destinations, users.email_verified_at
     FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     LIMIT 1
@@ -99,6 +99,7 @@ export async function handleStudent(request, env, url) {
   if (!url.pathname.startsWith("/api/student/")) return json({ error: "Not found." }, 404);
   const user = await signedInUser(request, env.DB);
   if (!user) return json({ error: "Please sign in to access your student dashboard." }, 401);
+  if (!user.email_verified_at) return json({ error: "Please confirm your email address before accessing student features. Open your account page to resend the verification email.", code: "EMAIL_VERIFICATION_REQUIRED" }, 403);
 
   if (request.method !== "GET" && !allowedOrigin(request, env)) {
     return json({ error: "Request origin is not allowed." }, 403);
