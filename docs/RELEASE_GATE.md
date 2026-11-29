@@ -37,10 +37,11 @@ Latest verified application commit: c096ff4e619370a272be9a7d5d4f7a57ca4bcec1. Th
 
 - [x] Implement email verification and password recovery endpoints/pages with hashed, expiring, single-use tokens and password-reset session revocation
 - [x] Deploy the custom API hostname and pass development health/CORS/public endpoint checks
-- [ ] Choose and verify the Resend sender domain; configure SPF, DKIM and DMARC
-- [ ] Add RESEND_API_KEY as a Cloudflare Worker secret and set EMAIL_FROM and APP_BASE_URL privately
-- [ ] Apply development migration 0009_auth_tokens.sql to the exact development D1 database
-- [ ] Complete live email verification and password reset end-to-end tests, including expiry, single use, rate limits and session revocation
+- [x] Choose and verify the Resend sender domain; configure SPF, DKIM and DMARC
+- [x] Add RESEND_API_KEY as a restricted Cloudflare Worker secret and set EMAIL_FROM and APP_BASE_URL
+- [x] Apply development migration 0009_auth_tokens.sql to the exact development D1 database
+- [x] Owner manually confirmed live verification email delivery/link and password-reset flow working for test student and admin accounts
+- [ ] Independently verify token expiry, single-use enforcement, rate limits and password-reset session revocation
 - [ ] Test session persistence and CORS from the website origin in Chrome, Firefox, Safari and mobile browsers
 - [ ] Complete independent security review of private endpoints, origin/CSRF controls, cookies and dependency findings
 - [ ] Complete manual accessibility, keyboard/screen-reader and real-device/mobile review
