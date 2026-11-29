@@ -66,6 +66,10 @@ jobs:
           sleep 3
           kill "$TAIL_PID" 2>/dev/null || true
           wait "$TAIL_PID" 2>/dev/null || true
-          echo "----- Sanitized development Worker diagnostic log -----"
-          grep -E 'worker_request_failed|error|Error|Exception' /tmp/fas-worker-tail.log | tail -n 30 || true
+          echo "----- Development Worker diagnostic log -----"
+          if [ -s /tmp/fas-worker-tail.log ]; then
+            tail -n 100 /tmp/fas-worker-tail.log
+          else
+            echo "Worker tail produced no output; check Cloudflare Workers Logs permissions."
+          fi
           exit "$TEST_STATUS"
