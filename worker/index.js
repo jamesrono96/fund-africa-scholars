@@ -264,6 +264,145 @@ async function authLogin(request, env) {
   return json({ user: publicUser(user) }, 200, { "set-cookie": sessionCookie(token) });
 }
 
+async function sendTransactionalEmail(env, { to, subject, html }) {
+  if (!env.RESEND_API_KEY) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      "authorization": `Bearer ${env.RESEND_API_KEY}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      from: env.EMAIL_FROM || "Fund Africa Scholars <accounts@mail.fundafricascholars.com>",
+      to: [to],
+      subject,
+      html
+    })
+  });
+  if (!response.ok) {
+    console.error("transactional_email_failed", { status: response.status });
+    throw new Error("EMAIL_DELIVERY_FAILED");
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+async function issueAuthToken(db, userId, purpose, lifetimeSeconds) {
+  const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256(token);
+  const expiresAt = new Date(Date.now() + lifetimeSeconds * 1000).toISOString();
+  await db.prepare(
+    "UPDATE auth_tokens SET consumed_at = ? WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL"
+  ).bind(new Date().toISOString(), userId, purpose).run();
+  await db.prepare(
+    "INSERT INTO auth_tokens (id,user_id,purpose,token_hash,expires_at) VALUES (?,?,?,?,?)"
+  ).bind(crypto.randomUUID(), userId, purpose, tokenHash, expiresAt).run();
+  return token;
+}
+
+async function authRequestVerification(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "Request origin is not allowed." }, 403);
+  const user = await currentUser(request, env.DB);
+  if (!user) return json({ error: "Please sign in first." }, 401);
+  if (user.email_verified_at) return json({ ok: true, message: "This email address is already verified." });
+  const key = "verify:" + user.id;
+  if (await rateLimited(env.DB, key)) return json({ error: "Too many requests. Please try again later." }, 429);
+  try {
+    const token = await issueAuthToken(env.DB, user.id, "email_verification", 30 * 60);
+    const base = env.APP_BASE_URL || "https://fundafricascholars.com";
+    const link = base.replace(/\/$/, "") + "/verify-email.html?token=" + encodeURIComponent(token);
+    await sendTransactionalEmail(env, {
+      to: user.email,
+      subject: "Verify your Fund Africa Scholars email",
+      html: `<p>Hello ${escapeHtml(user.full_name)},</p><p>Confirm your email address using the link below. This link expires in 30 minutes and can only be used once.</p><p><a href="${link}">Verify email address</a></p><p>If you did not request this, you can ignore this message.</p>`
+    });
+    await clearFailures(env.DB, key);
+    return json({ ok: true, message: "Verification email sent if delivery is configured." });
+  } catch (error) {
+    console.error("verification_email_unavailable", { reason: error.message });
+    return json({ error: "Email delivery is not configured or is temporarily unavailable. Please try again later." }, 503);
+  }
+}
+
+async function authConfirmVerification(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "Request origin is not allowed." }, 403);
+  const parsed = await readJson(request);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const token = parsed.body.token;
+  if (typeof token !== "string" || token.length < 20 || token.length > 128) return json({ error: "This verification link is invalid or expired." }, 400);
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare(`
+    SELECT id,user_id FROM auth_tokens
+    WHERE token_hash = ? AND purpose = 'email_verification'
+      AND consumed_at IS NULL AND expires_at > ? LIMIT 1
+  `).bind(tokenHash, new Date().toISOString()).first();
+  if (!row) return json({ error: "This verification link is invalid or expired." }, 400);
+  await env.DB.prepare("UPDATE users SET email_verified_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+    .bind(new Date().toISOString(), row.user_id).run();
+  await env.DB.prepare("UPDATE auth_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL")
+    .bind(new Date().toISOString(), row.id).run();
+  return json({ ok: true, message: "Your email address has been verified." });
+}
+
+async function authRequestPasswordReset(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "Request origin is not allowed." }, 403);
+  const parsed = await readJson(request);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const email = typeof parsed.body.email === "string" ? parsed.body.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return json({ error: "Enter a valid email address." }, 400);
+  }
+  const key = "password-reset:" + email;
+  if (await rateLimited(env.DB, key)) return json({ ok: true, message: "If an account matches that address, reset instructions will be sent." });
+  const user = await env.DB.prepare("SELECT id,email,full_name FROM users WHERE email = ?").bind(email).first();
+  if (user) {
+    try {
+      const token = await issueAuthToken(env.DB, user.id, "password_reset", 20 * 60);
+      const base = env.APP_BASE_URL || "https://fundafricascholars.com";
+      const link = base.replace(/\/$/, "") + "/reset-password.html?token=" + encodeURIComponent(token);
+      await sendTransactionalEmail(env, {
+        to: user.email,
+        subject: "Reset your Fund Africa Scholars password",
+        html: `<p>Hello ${escapeHtml(user.full_name)},</p><p>Use the link below to choose a new password. It expires in 20 minutes and can only be used once.</p><p><a href="${link}">Reset password</a></p><p>If you did not request this, ignore this message. Your password will not change.</p>`
+      });
+    } catch (error) {
+      console.error("password_reset_email_unavailable", { reason: error.message });
+    }
+  }
+  await recordFailure(env.DB, key);
+  return json({ ok: true, message: "If an account matches that address, reset instructions will be sent." });
+}
+
+async function authResetPassword(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "Request origin is not allowed." }, 403);
+  const parsed = await readJson(request);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const { token, password } = parsed.body;
+  if (typeof token !== "string" || token.length < 20 || token.length > 128) return json({ error: "This reset link is invalid or expired." }, 400);
+  if (typeof password !== "string" || password.length < 12 || password.length > 128) {
+    return json({ error: "Your new password must be 12–128 characters long." }, 400);
+  }
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare(`
+    SELECT id,user_id FROM auth_tokens
+    WHERE token_hash = ? AND purpose = 'password_reset'
+      AND consumed_at IS NULL AND expires_at > ? LIMIT 1
+  `).bind(tokenHash, new Date().toISOString()).first();
+  if (!row) return json({ error: "This reset link is invalid or expired." }, 400);
+  const passwordRecord = await hashPassword(password);
+  const now = new Date().toISOString();
+  await env.DB.prepare("UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+    .bind(passwordRecord.encoded, row.user_id).run();
+  await env.DB.prepare("UPDATE auth_tokens SET consumed_at = ? WHERE user_id = ? AND consumed_at IS NULL")
+    .bind(now, row.user_id).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(row.user_id).run();
+  return json({ ok: true, message: "Your password has been reset. Please sign in again." });
+}
+
 async function authLogout(request, env) {
   if (!isAllowedOrigin(request, env)) return json({ error: "Request origin is not allowed." }, 403);
   const token = cookieValue(request, SESSION_COOKIE);
@@ -311,6 +450,22 @@ export default {
       if (url.pathname === "/api/auth/login" && request.method === "POST") {
         const response = await authLogin(request, env);
         return withCors(response, cors);
+      }
+
+      if (url.pathname === "/api/auth/verification/request" && request.method === "POST") {
+        return withCors(await authRequestVerification(request, env), cors);
+      }
+
+      if (url.pathname === "/api/auth/verification/confirm" && request.method === "POST") {
+        return withCors(await authConfirmVerification(request, env), cors);
+      }
+
+      if (url.pathname === "/api/auth/password/forgot" && request.method === "POST") {
+        return withCors(await authRequestPasswordReset(request, env), cors);
+      }
+
+      if (url.pathname === "/api/auth/password/reset" && request.method === "POST") {
+        return withCors(await authResetPassword(request, env), cors);
       }
 
       if (url.pathname === "/api/auth/logout" && request.method === "POST") {
