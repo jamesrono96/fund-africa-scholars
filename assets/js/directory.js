@@ -8,6 +8,8 @@ let currentOffset=0;
 let hasMore=false;
 let activeSearchController=null;
 let searchSequence=0;
+const comparison=new Map();
+const MAX_COMPARE=3;
 $("year").textContent=new Date().getFullYear();
 const initialParams=new URLSearchParams(window.location.search);
 for(const key of ["q","country","level","subject","funding","deadline","eligibility"]){const value=initialParams.get(key);if(value!==null&&$(key))$(key).value=value;}
@@ -36,9 +38,48 @@ function render(items, rootId="results", countId="count"){
   const foot=node("div",undefined,"cardfoot");
   const link=node("a","Official application ↗","official");link.href=item.official_url;link.target="_blank";link.rel="noopener noreferrer";
   const checked=node("span","Source checked: "+(item.source_checked_at||"not recorded"),"checked");
-  foot.append(link,checked);card.append(foot);root.append(card);
+  const tools=node("div",undefined,"compare-tools");
+  const compare=node("button",comparison.has(String(item.id))?"Added to compare":"Compare","compare-toggle");
+  compare.type="button";compare.setAttribute("aria-pressed",String(comparison.has(String(item.id))));
+  compare.setAttribute("aria-label",(comparison.has(String(item.id))?"Remove ":"Add ")+item.title+(comparison.has(String(item.id))?" from comparison":" to comparison"));
+  compare.addEventListener("click",()=>toggleComparison(item));
+  tools.append(compare);
+  foot.append(link,checked);card.append(foot,tools);root.append(card);
  }
 }
+
+function toggleComparison(item){
+ const key=String(item.id);
+ if(comparison.has(key))comparison.delete(key);
+ else if(comparison.size>=MAX_COMPARE){$("compare-status").textContent="You can compare up to three scholarships at a time. Remove one to add another.";return;}
+ else comparison.set(key,item);
+ updateComparison();renderCompareButtons();
+}
+function renderCompareButtons(){
+ document.querySelectorAll(".compare-toggle").forEach(button=>{
+  const card=button.closest(".card"),link=card?.querySelector(".detail-link");if(!link)return;
+  const id=new URL(link.href).searchParams.get("id"),selected=comparison.has(String(id));
+  button.textContent=selected?"Added to compare":"Compare";
+  button.setAttribute("aria-pressed",String(selected));
+  button.setAttribute("aria-label",(selected?"Remove ":"Add ")+link.textContent+(selected?" from comparison":" to comparison"));
+ });
+}
+function updateComparison(){
+ const panel=$("compare-panel"),root=$("comparison-table"),selected=[...comparison.values()];
+ panel.hidden=selected.length===0;
+ $("compare-status").textContent=selected.length?selected.length+" of "+MAX_COMPARE+" scholarships selected. Compare the published details below; always confirm current terms with each official provider.":"Select up to three opportunities to compare.";
+ root.replaceChildren();if(!selected.length)return;
+ const fields=[["Scholarship","title"],["Provider","provider"],["Destination","destination_country"],["Study level","study_levels"],["Subject areas","subject_areas"],["Funding type","funding_type"],["Funding details","funding_details"],["Application deadline","application_deadline"],["Eligibility","eligibility_summary"],["Last source check","source_checked_at"]];
+ const table=node("table"),thead=node("thead"),headRow=node("tr");headRow.append(node("th","Details"));
+ for(const item of selected)headRow.append(node("th",item.title||"Scholarship"));
+ thead.append(headRow);table.append(thead);const tbody=node("tbody");
+ for(const [label,key] of fields){const row=node("tr");row.append(node("th",label));for(const item of selected){let value=item[key];if(key==="study_levels"||key==="subject_areas")value=safeArray(value).join(", ");if(key==="funding_type")value=String(value||"Not specified").replaceAll("_"," ");row.append(node("td",value||"Not specified"));}tbody.append(row);}
+ const links=node("tr");links.append(node("th","Official source"));
+ for(const item of selected){const cell=node("td"),a=node("a","Open provider ↗"),href=safeHttps(item.official_url);if(href){a.href=href;a.target="_blank";a.rel="noopener noreferrer";}else a.textContent="Not available";cell.append(a);links.append(cell);}
+ tbody.append(links);table.append(tbody);root.append(table);
+}
+function safeHttps(value){try{const url=new URL(value);return url.protocol==="https:"?url.href:null;}catch{return null;}}
+
 async function loadRecommendations(){
  try{
   const response=await fetch(API_BASE+"/api/student/recommendations",{headers:{Accept:"application/json"},credentials:"include"});
@@ -100,6 +141,8 @@ $("clear-filters").addEventListener("click",()=>{
 });
 $("previous-page").addEventListener("click",()=>search(null,Math.max(0,currentOffset-PAGE_SIZE)));
 $("next-page").addEventListener("click",()=>{if(hasMore)search(null,currentOffset+PAGE_SIZE);});
+$("clear-comparison").addEventListener("click",()=>{comparison.clear();updateComparison();renderCompareButtons();});
+updateComparison();
 search();
 loadRecommendations();
 })();
