@@ -20,7 +20,7 @@
 <form id="login-form">
 <div class="field"><label for="login-email">Email address</label><input id="login-email" type="email" autocomplete="email" maxlength="254" required></div>
 <div class="field"><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" maxlength="128" required></div>
-<button class="submit" type="submit">Sign in</button>
+<button class="submit" type="submit">Sign in</button><p class="fine"><a href="forgot-password.html">Forgot your password?</a></p>
 </form>
 <form id="register-form" class="hidden">
 <div class="field"><label for="full-name">Full name</label><input id="full-name" type="text" autocomplete="name" minlength="2" maxlength="100" required></div>
@@ -35,7 +35,7 @@
 <div id="dashboard" class="dashboard">
 <span class="eyebrow">Student dashboard</span><h2>Welcome to your account</h2>
 <div class="profile"><strong id="profile-name"></strong><span id="profile-email"></span><p id="profile-country"></p></div>
-<p>Your student workspace includes saved scholarships and an application tracker.</p>
+<p>Your student workspace includes saved scholarships and an application tracker.</p><p class="message" id="verification-status" role="status"></p><button class="logout" id="verify-email-button" type="button">Send verification email</button>
 <a class="submit" href="dashboard.html" style="display:block;text-align:center;text-decoration:none">Open student dashboard</a>
 <button class="logout" id="logout-button" type="button">Sign out</button>
 <p class="message" id="dashboard-message" role="status"></p>
