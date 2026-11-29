@@ -62,7 +62,7 @@ function renderCountryCounts(countries,total){
   card.append(count);
   card.append(node("p","School and scholarship names are reserved for verified lifetime members.","summary"));
   const link=node("a","Join / sign in to unlock schools","official");
-  link.href="account.html#register-form";
+  link.href="account.html?mode=register#register-form";
   card.append(link);
   root.append(card);
  }
