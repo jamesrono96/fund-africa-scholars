@@ -212,7 +212,7 @@ test("free public scholarship search reveals only opportunity counts by country"
   assert.deepEqual(data.countries, []);
   assert.equal(data.total_opportunities, 0);
   assert.equal(Object.hasOwn(data, "scholarships"), false);
-  assert.match(db.statements.at(-1).sql, /SELECT destination_country, COUNT\\(\\*\\) AS opportunity_count/);
+  assert.ok(db.statements.at(-1).sql.includes("SELECT destination_country, COUNT(*) AS opportunity_count"));
   assert.match(db.statements.at(-1).sql, /publication_status = 'published'/);
   assert.match(db.statements.at(-1).sql, /verification_status = 'verified'/);
 });
