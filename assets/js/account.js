@@ -55,6 +55,7 @@
       ? "Your email address is verified."
       : "Your email address is not verified. Verify it to help protect your account.";
     $("verify-email-button").style.display = verified ? "none" : "inline-block";
+    $("dashboard-link").style.display = verified ? "block" : "none";
   }
 
   async function checkSession() {
