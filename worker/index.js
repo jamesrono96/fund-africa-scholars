@@ -433,8 +433,7 @@ export default {
   async scheduled(_controller, env, context) {
     context.waitUntil(Promise.all([
       runScheduledDiscovery(env, 5),
-      cleanupExpiredSessions(env.DB),
-      cleanupExpiredAuthTokens(env.DB)
+      cleanupExpiredSessions(env.DB)
     ]));
   },
   async fetch(request, env) {
