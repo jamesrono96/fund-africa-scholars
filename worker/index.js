@@ -15,7 +15,9 @@ const JSON_HEADERS = {
 
 const SESSION_COOKIE = "fas_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
-const PASSWORD_ITERATIONS = 310000;
+// Cloudflare Workers WebCrypto caps PBKDF2 iterations at 100,000.
+// Use the maximum supported count so registration and login work in production Workers.
+const PASSWORD_ITERATIONS = 100000;
 const RATE_WINDOW_SECONDS = 15 * 60;
 const RATE_MAX_ATTEMPTS = 8;
 
