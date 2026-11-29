@@ -4,7 +4,7 @@ The admin dashboard uses the normal sign-in endpoint and then checks the account
 
 ## Current owner account status
 
-The owner account `fundafricanscholars@gmail.com` was registered and promoted to the `admin` role in the development D1 database on 29 November 2026. The owner confirmed that the admin page is working. Do not add this email, passwords, session tokens or credentials to public repository files beyond this operational record; the account email is already public-facing as the pilot privacy contact in the release checklist.
+The owner account was registered and promoted to the `admin` role in the development D1 database on 29 November 2026. The owner confirmed that the admin page is working. Do not add the account email, passwords, session tokens or credentials to public repository files.
 
 For any future administrator setup in a fresh development database:
 
