@@ -226,6 +226,35 @@ test("free users cannot retrieve a scholarship detail or institution identity", 
   assert.equal(db.statements.some(statement => statement.sql.includes("SELECT id, title, provider")), false);
 });
 
+test("verified lifetime members can retrieve full scholarship details", async () => {
+  class MemberDB extends MockD1 {
+    prepare(sql) {
+      const prepared = {
+        bind: (...values) => { this.statements.push({ sql, values }); return prepared; },
+        first: async () => {
+          if (sql.includes("FROM sessions JOIN users")) return {
+            id: "member-1", role: "student", email_verified_at: "2026-11-29T00:00:00.000Z"
+          };
+          if (sql.includes("FROM memberships m")) return { id: "membership-1" };
+          if (sql.includes("SELECT id, title, provider")) return {
+            id: "scholarship-1", title: "Test Scholarship", provider: "Example University"
+          };
+          return null;
+        },
+        all: async () => ({ results: [] }),
+        run: async () => ({ meta: { changes: 0 } })
+      };
+      return prepared;
+    }
+  }
+  const response = await worker.fetch(request("/api/scholarships/scholarship-1", {
+    headers: { cookie: "fas_session=member-token" }
+  }), { DB: new MemberDB() });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.scholarship.provider, "Example University");
+});
+
 test("unsupported public study-level filters are rejected", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships?level=Anything"), { DB: db });
