@@ -26,9 +26,9 @@ async function sha256(value) {
 async function adminUser(request, db) {
   const token = cookie(request, SESSION_COOKIE);
   if (!token || token.length > 128) return null;
-  const row = await db.prepare("SELECT users.id, users.role FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ? LIMIT 1")
+  const row = await db.prepare("SELECT users.id, users.role, users.email_verified_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ? LIMIT 1")
     .bind(await sha256(token), new Date().toISOString()).first();
-  return row && row.role === "admin" ? row : null;
+  return row && row.role === "admin" && row.email_verified_at ? row : null;
 }
 function originAllowed(request, env) {
   return Boolean(env.APP_ORIGIN && request.headers.get("Origin") === env.APP_ORIGIN);
