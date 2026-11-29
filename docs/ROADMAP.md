@@ -28,8 +28,10 @@ The repository remains the development workspace. The development Worker and D1 
 - [x] Basic login/registration rate limiting
 - [x] Development D1 base schema and migrations through 0008 applied and verified
 - [x] Email verification/password reset endpoints/pages with hashed single-use tokens, expiry, rate limits and reset session revocation
-- [ ] Apply migration 0009_auth_tokens.sql to development D1
-- [ ] Configure and verify transactional email sender domain/provider; complete live delivery tests
+- [x] Apply migration 0009_auth_tokens.sql to development D1
+- [x] Configure and verify transactional email sender domain/provider and live delivery
+- [x] Owner confirmed verification links and password recovery work for test student and admin accounts
+- [ ] Verify token expiry, single-use, rate-limit and session-revocation edge cases
 - [ ] Validate cross-browser session persistence and complete CSRF/origin security review
 - [x] Student profile, preferences, recommendations, saved-scholarships and application-tracker API foundations
 - [x] Student dashboard for saved opportunities, status updates and private notes
