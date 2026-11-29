@@ -409,7 +409,13 @@ export default {
         return json({ scholarships, count: scholarships.length, limit, offset, has_more: hasMore }, 200, cors);
       }
       return json({ error: "Not found." }, 404, cors);
-    } catch {
+    } catch (error) {
+      // Keep diagnostics in Worker logs; never return database details to browsers.
+      console.error("worker_request_failed", {
+        method: request.method,
+        path: url.pathname,
+        message: error instanceof Error ? error.message : String(error)
+      });
       return json({ error: "An unexpected server error occurred." }, 500, cors);
     }
   }
