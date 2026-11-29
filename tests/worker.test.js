@@ -121,7 +121,7 @@ test("unverified student accounts cannot access student features", async () => {
   class UnverifiedStudentDB extends StudentMockD1 {
     prepare(sql) {
       const prepared = super.prepare(sql);
-      if (!sql.includes("FROM sessions JOIN users")) return prepared;
+      if (!sql.includes("FROM sessions") && sql.includes("JOIN users")) return prepared;
       return {
         bind: (...values) => { prepared.bind(...values); return {
           first: async () => ({ id: "student-1", email: "student@example.test", full_name: "Test Student", email_verified_at: null }),
