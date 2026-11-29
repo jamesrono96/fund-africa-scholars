@@ -321,7 +321,6 @@ async function authRequestVerification(request, env) {
       subject: "Verify your Fund Africa Scholars email",
       html: `<p>Hello ${escapeHtml(user.full_name)},</p><p>Confirm your email address using the link below. This link expires in 30 minutes and can only be used once.</p><p><a href="${link}">Verify email address</a></p><p>If you did not request this, you can ignore this message.</p>`
     });
-    await clearFailures(env.DB, key);
     return json({ ok: true, message: "Verification email sent if delivery is configured." });
   } catch (error) {
     console.error("verification_email_unavailable", { reason: error.message });
