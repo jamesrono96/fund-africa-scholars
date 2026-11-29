@@ -36,6 +36,7 @@ test("students can compare up to three scholarships and clear the comparison", a
     };
   }, scholarships);
 
+  page.on("pageerror", error => console.log("DIRECTORY_PAGE_ERROR:", error.message));
   await page.goto("/directory.html");
   await expect(page.getByRole("heading", { name: "Opportunity 1" })).toBeVisible();
   const compareButtons = page.getByRole("button", { name: /Add Opportunity/ });
