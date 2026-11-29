@@ -6,7 +6,7 @@ This is a limited usability and workflow test with a small group of real student
 
 ## Important current limitations
 
-- Email verification and password reset are not implemented. Students must understand that an account email is not verified and must not use a password they use elsewhere.
+- Email verification and password reset code is implemented but is not live until Resend is configured, migration 0009 is applied to development D1, and end-to-end delivery tests pass. Until then, students must understand that an account email is not verified and must not use a password they use elsewhere.
 - The five premium features remain behind the lifetime-membership server gate. No payment is collected and no fake payment or paid membership should be created. The pilot can test public browsing, account registration/sign-in, profile editing and sign-out. Premium features cannot be treated as available until a separately approved pilot entitlement is implemented.
 - The directory must contain only scholarships that an administrator has checked against the provider's official source and published through the seven-item evidence checklist. Never add fictional or sample opportunities to the public directory.
 - Do not use the development environment for identity documents, financial details, passport numbers, national ID numbers, home addresses, phone numbers, school records, grades, disability/health details or other sensitive information.
