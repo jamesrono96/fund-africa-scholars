@@ -40,7 +40,7 @@ test("account page reports API connectivity failures", async ({ page }) => {
 
 test("directory displays an honest empty state and submits search filters", async ({ page }) => {
   let requestedUrl = "";
-  await page.route(`${API}/api/scholarships**`, async route => {
+  await page.route("**/api/scholarships**", async route => {
     requestedUrl = route.request().url();
     await route.fulfill({
       status: 200, contentType: "application/json",
