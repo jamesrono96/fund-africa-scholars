@@ -186,7 +186,7 @@ test("source updates reject unsupported fields and invalid check intervals", asy
     prepare(sql) {
       const prepared = {
         bind: (...values) => { this.statements.push({sql,values}); return prepared; },
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : { id: "source-1" },
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : { id: "source-1" },
         all: async () => ({ results: [] }),
         run: async () => ({ meta: { changes: 1 } })
       };
@@ -227,7 +227,7 @@ test("publishing requires a previously saved verified state", async () => {
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
         first: async () => {
-          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin" };
+          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" };
           if (sql.includes("SELECT id,verification_status,publication_status")) {
             return { id: "123e4567-e89b-12d3-a456-426614174000", verification_status: "pending", publication_status: "draft" };
           }
@@ -261,7 +261,7 @@ test("changing an official source requires resetting verification and publicatio
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
         first: async () => {
-          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin" };
+          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" };
           if (sql.includes("SELECT id,verification_status,publication_status")) {
             return { id: "123e4567-e89b-12d3-a456-426614174000", verification_status: "verified", publication_status: "published" };
           }
@@ -706,7 +706,7 @@ test("admin user directory is authenticated, paginated and includes membership s
       const statement = { sql, values: [] }; this.statements.push(statement);
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => sql.includes("LEFT JOIN memberships")
           ? { results: [{ id: "student-1", email: "student@example.test", membership_status: null }] }
           : { results: [] },
@@ -732,7 +732,7 @@ test("admin user directory rejects invalid pagination", async () => {
     prepare(sql) {
       const prepared = {
         bind: () => prepared,
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => ({ results: [] }),
         run: async () => ({ meta: { changes: 0 } })
       };
@@ -751,7 +751,7 @@ test("admin audit log is authenticated and returns actor context", async () => {
       const statement = { sql, values: [] }; this.statements.push(statement);
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => sql.includes("FROM audit_logs")
           ? { results: [{ action: "scholarship.updated", actor_email: "admin@example.test" }] }
           : { results: [] },
@@ -782,7 +782,7 @@ test("admin pagination rejects partially numeric query values", async () => {
     prepare(sql) {
       const prepared = {
         bind: () => prepared,
-        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin" } : null,
+        first: async () => sql.includes("FROM sessions JOIN users") ? { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" } : null,
         all: async () => ({ results: [] }),
         run: async () => ({ meta: { changes: 0 } })
       };
