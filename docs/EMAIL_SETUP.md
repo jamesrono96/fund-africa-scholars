@@ -1,6 +1,6 @@
 # Transactional email setup (development)
 
-The Worker now contains email-verification and password-recovery endpoints. It uses Resend's transactional email API and fails closed for verification requests when the provider is not configured. Password-reset requests always return a generic response to avoid revealing whether an account exists.
+The Worker contains email-verification and password-recovery endpoints. Verification requests fail closed when the provider is not configured. Password-reset requests always return a generic response to avoid revealing whether an account exists.
 
 ## 1. Create and verify the sending domain
 
@@ -10,7 +10,7 @@ The Worker now contains email-verification and password-recovery endpoints. It u
 4. Wait until Resend reports the domain as verified. Confirm SPF and DKIM; publish a DMARC policy for the domain before sending real user mail.
 5. Use the sender `Fund Africa Scholars <accounts@mail.fundafricascholars.com>` unless a different verified sender is intentionally configured.
 
-Do not guess or manually alter the DNS record values. Resend supplies the authoritative values for the account and domain.
+Do not guess or manually alter DNS record values. Resend supplies the authoritative values for the account and domain.
 
 ## 2. Add Worker configuration privately
 
@@ -20,27 +20,34 @@ In Cloudflare Workers & Pages, open the **fund-africa-scholars-api** development
 - Variable: `EMAIL_FROM` — optional; default is `Fund Africa Scholars <accounts@mail.fundafricascholars.com>`.
 - Variable: `APP_BASE_URL` — `https://fundafricascholars.com`.
 
-Never paste the API key into chat, GitHub, a source file, or a screenshot. Do not use a production key for development.
+Never paste the API key into chat, GitHub, a source file or a screenshot. Do not use a production key for development.
 
-## 3. Apply the development database migration
+## 3. Apply only the pending development database migration
 
-The new migration `db/migrations/0009_auth_tokens.sql` creates storage for hashed, single-use tokens. It is not automatically applied by an ordinary code push.
+Migration `db/migrations/0009_auth_tokens.sql` creates storage for hashed, single-use verification and password-reset tokens. It must be applied to the development D1 database before the email endpoints can work.
 
-After confirming the selected database is the development database `fund-africa-scholars-db`, run the repository's **Apply development D1 schema** workflow manually and enter the exact confirmation `fund-africa-scholars-db`. This workflow applies the numbered migrations and verifies the expected schema. Do not run it against production.
+A dedicated, manually triggered workflow applies **only migration 0009** and verifies the table, columns and indexes. It first checks the exact development database name and ID; it does not replay the older schema migrations.
+
+1. Open [Apply development auth-token migration](https://github.com/jamesrono96/fund-africa-scholars/actions/workflows/apply-dev-auth-token-migration.yml).
+2. Choose **Run workflow**.
+3. Enter exactly `fund-africa-scholars-db` in the confirmation field.
+4. Run the workflow and confirm every step is green.
+
+This requires the existing `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Never share those values in chat. Do not use the older full-schema workflow to apply this one migration; it replays historical migrations and is not the right tool for a one-off incremental update.
 
 ## 4. Deploy and test
 
-The Worker deploy workflow deploys code changes to the configured development Worker. After the migration and provider configuration are complete, test:
+After migration 0009 and provider configuration are complete, deploy the development Worker and test:
 
-- Signed-in account requests a verification message; link expires after 30 minutes and is single-use.
-- Verification link marks only the matching account as verified.
-- Password-reset request gives the same public response whether or not the email exists.
-- Reset link expires after 20 minutes, is single-use, and password must be 12–128 characters.
+- A signed-in account requests a verification message; the link expires after 30 minutes and is single-use.
+- The verification link marks only the matching account as verified.
+- Password-reset requests give the same public response whether or not the email exists.
+- Reset links expire after 20 minutes, are single-use, and passwords must be 12–128 characters.
 - A successful reset revokes all existing sessions for that account.
 - Repeated verification/reset requests are rate limited.
 
-The public account page exposes a verification action and password-recovery link. The reset and verification pages are `reset-password.html` and `verify-email.html`.
+The public account page exposes a verification action and password-recovery link. The pages are `reset-password.html` and `verify-email.html`.
 
 ## Current limitation
 
-The code is committed, but email delivery is **not live** until the domain is verified, the API key is configured privately, migration 0009 is applied to development D1, and end-to-end tests pass. The account registration flow remains available and does not claim that an email has been verified. Do not invite students or claim password recovery works before completing those setup and test steps.
+Email delivery is **not live** until the sending domain is verified, the API key is configured privately, migration 0009 is applied to development D1, and end-to-end tests pass. Registration does not claim that an email has been verified. Do not invite students or claim password recovery works before completing those setup and test steps.
