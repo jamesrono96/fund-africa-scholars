@@ -50,6 +50,11 @@
     $("profile-name").textContent = user.full_name;
     $("profile-email").textContent = user.email;
     $("profile-country").textContent = user.country_of_residence || "Country not provided";
+    const verified = Boolean(user.email_verified);
+    $("verification-status").textContent = verified
+      ? "Your email address is verified."
+      : "Your email address is not verified. Verify it to help protect your account.";
+    $("verify-email-button").style.display = verified ? "none" : "inline-block";
   }
 
   async function checkSession() {
@@ -108,6 +113,20 @@
       showDashboard(data.user);
     } catch (error) {
       setMessage(message, error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("verify-email-button").addEventListener("click", async () => {
+    const button = $("verify-email-button");
+    button.disabled = true;
+    $("verification-status").textContent = "Requesting verification email…";
+    try {
+      const data = await api("/api/auth/verification/request", { method: "POST" });
+      $("verification-status").textContent = data.message || "Check your inbox for the verification link.";
+    } catch (error) {
+      $("verification-status").textContent = error.message;
     } finally {
       button.disabled = false;
     }
