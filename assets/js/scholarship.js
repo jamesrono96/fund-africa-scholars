@@ -7,7 +7,7 @@ const id=new URLSearchParams(location.search).get("id");
 function say(text,error=false){$("status").textContent=text;$("status").className="status"+(error?" error":"");}
 function arrayText(value){try{const a=JSON.parse(value||"[]");return Array.isArray(a)?a.join(", "):"Not specified";}catch{return "Not specified";}}
 function fact(label,value){const box=document.createElement("div");box.className="fact";const strong=document.createElement("strong");strong.textContent=label;const span=document.createElement("span");span.textContent=value||"Not specified";box.append(strong,span);$("facts").append(box);}
-async function api(path,options={}){const response=await fetch(API_BASE+path,{method:options.method||"GET",credentials:"include",headers:options.body?{"Content-Type":"application/json"}:{},body:options.body?JSON.stringify(options.body):undefined});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Request failed.");return data;}
+async function api(path,options={}){const response=await fetch(API_BASE+path,{method:options.method||"GET",credentials:"include",headers:options.body?{"Content-Type":"application/json"}:{},body:options.body?JSON.stringify(options.body):undefined});const data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||"Request failed.");error.status=response.status;error.code=data.code||"";throw error;}return data;}
 function safeUrl(value){try{const u=new URL(value);return u.protocol==="https:"?u.href:null;}catch{return null;}}
 async function init(){
  if(!id){$("title").textContent="Scholarship not found";say("No scholarship identifier was provided.",true);return;}
@@ -24,7 +24,29 @@ async function init(){
   const href=safeUrl(s.official_url);if(href){$("official-link").href=href;$("official-link").classList.remove("hidden");}else $("official-link").classList.add("hidden");
   $("save-button").addEventListener("click",async()=>{try{await api("/api/student/saved",{method:"POST",body:{scholarship_id:s.id}});say("Scholarship saved to your account.");}catch(e){say(e.message+(e.message.includes("Please sign in")?" Open your account to sign in.":""),true);}});
   $("track-button").addEventListener("click",async()=>{try{await api("/api/student/applications",{method:"POST",body:{scholarship_id:s.id}});say("Scholarship added to your application tracker.");}catch(e){say(e.message+" Sign in first if you have not already.",true);}});
- }catch(e){$("title").textContent="Scholarship unavailable";say(e.message,true);}
+ }catch(e){
+  if(e.status===402||e.code==="PREMIUM_MEMBERSHIP_REQUIRED"){
+   document.title="Unlock scholarship details | Fund Africa Scholars";
+   $("title").textContent="Unlock school and scholarship details";
+   $("provider").textContent="Verified lifetime membership required";
+   $("funding-tag").textContent="MEMBER ACCESS";
+   $("facts").replaceChildren();
+   $("description").textContent="Free visitors can browse the number of verified opportunities available in each destination country. Join as a verified lifetime member to reveal the scholarship title, school or university name, eligibility, funding information and official application link.";
+   $("eligibility").textContent="Create an account or sign in, then activate your USD $5 one-time lifetime membership when payments become available.";
+   $("subjects").textContent="School identities and individual opportunity details are member-only.";
+   $("funding").textContent="Lifetime membership is planned at USD $5. Payments are not enabled yet.";
+   $("source").textContent="The exact institution and official application link are hidden in the free preview.";
+   $("official-link").classList.add("hidden");
+   $("save-button").classList.add("hidden");$("track-button").classList.add("hidden");
+   const aside=document.querySelector(".side");
+   aside.querySelector("h2").textContent="Unlock full opportunities";
+   const join=document.createElement("a");join.className="btn";join.href="account.html#register-form";join.textContent="Register / sign in";
+   aside.insertBefore(join,aside.querySelector("#status"));
+   say("This opportunity's school name and full details are available to verified lifetime members.");
+   return;
+  }
+  $("title").textContent="Scholarship unavailable";say(e.message,true);
+ }
 }
 init();
 })();
