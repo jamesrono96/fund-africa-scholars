@@ -57,7 +57,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -uo pipefail
-          npx --yes wrangler@4 tail fund-africa-scholars-api --format json --sampling-rate 1 > /tmp/fas-worker-tail.log 2>&1 &
+          npx --yes wrangler@4 tail fund-africa-scholars-api --format json > /tmp/fas-worker-tail.log 2>&1 &
           TAIL_PID=$!
           trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
           sleep 5
