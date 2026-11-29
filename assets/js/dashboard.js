@@ -20,7 +20,12 @@
       body: options.body ? JSON.stringify(options.body) : undefined
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Unable to load this section.");
+    if (!response.ok) {
+      const error = new Error(data.message || data.error || "Unable to load this section.");
+      error.code = data.code || data.error || "";
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
   function safeDate(value) {
@@ -284,6 +289,14 @@
       }
       showTab(member ? activeTab : "profile");
     } catch (error) {
+      if (error.code === "EMAIL_VERIFICATION_REQUIRED" || error.status === 403) {
+        window.location.replace("account.html?notice=verify-email");
+        return;
+      }
+      if (error.status === 401) {
+        window.location.replace("account.html?notice=sign-in");
+        return;
+      }
       $("profile-line").textContent = "Please sign in to continue.";
       message(error.message + " Open the account page to sign in.", true);
     }
