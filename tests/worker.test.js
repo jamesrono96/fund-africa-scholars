@@ -795,3 +795,47 @@ test("student-role sessions cannot access administrative read APIs", async () =>
     assert.equal(response.status, 403);
   }
 });
+
+test("email verification request requires a signed-in account", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/auth/verification/request", {
+    method: "POST",
+    headers: { origin: "https://app.example.test" }
+  }), { DB: db, APP_ORIGIN: "https://app.example.test" });
+  assert.equal(response.status, 401);
+});
+
+test("password reset request uses a generic response for unknown accounts", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/auth/password/forgot", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://app.example.test" },
+    body: JSON.stringify({ email: "unknown@example.test" })
+  }), { DB: db, APP_ORIGIN: "https://app.example.test" });
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).message, /If an account matches/);
+});
+
+test("password reset rejects malformed or short tokens before database access", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/auth/password/reset", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://app.example.test" },
+    body: JSON.stringify({ token: "short", password: "a-secure-new-password" })
+  }), { DB: db, APP_ORIGIN: "https://app.example.test" });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /invalid or expired/);
+  assert.equal(db.statements.length, 0);
+});
+
+test("email confirmation rejects an untrusted origin before token lookup", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/auth/verification/confirm", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://attacker.example" },
+    body: JSON.stringify({ token: "a-valid-looking-token-value-123456" })
+  }), { DB: db, APP_ORIGIN: "https://app.example.test" });
+  assert.equal(response.status, 403);
+  assert.equal(db.statements.length, 0);
+});
+
