@@ -27,6 +27,7 @@
 
   $("login-tab").addEventListener("click", () => showTab("login"));
   $("register-tab").addEventListener("click", () => showTab("register"));
+  showTab(new URLSearchParams(window.location.search).get("mode") === "register" ? "register" : "login");
 
   async function api(path, options = {}) {
     const response = await fetch(API_BASE + path, {
