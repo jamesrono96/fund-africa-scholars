@@ -20,6 +20,7 @@ The repository remains the development workspace. The development Worker and D1 
 - [x] Filters for funding type, eligibility keyword and deadline window
 - [x] Loading, empty and error states
 - [x] Offset pagination for the public scholarship directory
+- [x] Side-by-side comparison of up to three verified opportunities (destination, level, subject, funding, deadline, eligibility and official source); comparison is session-only and does not save student data
 - [x] Official source link, source checked date and verification status
 - [x] Admin review and publication status fields/API foundations
 - [x] Scholarship source URL and source checked date fields
