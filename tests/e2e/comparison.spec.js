@@ -17,10 +17,10 @@ const scholarships = [1, 2, 3, 4].map((n) => ({
 }));
 
 test("students can compare up to three scholarships and clear the comparison", async ({ page }) => {
-  await page.route(`${API}/api/student/recommendations`, route =>
+  await page.route("**/api/student/recommendations", route =>
     route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Sign in required" }) })
   );
-  await page.route(`${API}/api/scholarships**`, route =>
+  await page.route("**/api/scholarships**", route =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
