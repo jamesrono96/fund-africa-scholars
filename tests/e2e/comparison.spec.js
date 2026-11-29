@@ -17,16 +17,18 @@ const scholarships = [1, 2, 3, 4].map((n) => ({
 }));
 
 test("students can compare up to three scholarships and clear the comparison", async ({ page }) => {
-  await page.route(/\/api\/student\/recommendations(?:\?|$)/, route =>
-    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Sign in required" }) })
-  );
-  await page.route(/\/api\/scholarships(?:\?|$)/, route =>
-    route.fulfill({
+  await page.route("**/*", route => {
+    const url = route.request().url();
+    if (url.includes("recommendations")) {
+      return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Sign in required" }) });
+    }
+    if (!url.includes("scholarships")) return route.continue();
+    return route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({ scholarships, has_more: false })
-    })
-  );
+    });
+  });
 
   await page.goto("/directory.html");
   await expect(page.getByRole("heading", { name: "Opportunity 1" })).toBeVisible();
