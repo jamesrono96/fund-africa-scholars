@@ -413,6 +413,14 @@ async function authLogout(request, env) {
   return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
 }
 
+export async function cleanupExpiredAuthTokens(db, now = new Date()) {
+  if (!db) return { skipped: true, deleted: 0 };
+  const result = await db.prepare(
+    "DELETE FROM auth_tokens WHERE expires_at <= ? OR consumed_at IS NOT NULL"
+  ).bind(now.toISOString()).run();
+  return { skipped: false, deleted: result.meta?.changes ?? 0 };
+}
+
 export async function cleanupExpiredSessions(db, now = new Date()) {
   if (!db) return { skipped: true, deleted: 0 };
   const result = await db.prepare(
@@ -425,7 +433,8 @@ export default {
   async scheduled(_controller, env, context) {
     context.waitUntil(Promise.all([
       runScheduledDiscovery(env, 5),
-      cleanupExpiredSessions(env.DB)
+      cleanupExpiredSessions(env.DB),
+      cleanupExpiredAuthTokens(env.DB)
     ]));
   },
   async fetch(request, env) {
