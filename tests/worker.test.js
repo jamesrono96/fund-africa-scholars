@@ -117,6 +117,27 @@ test("logout revokes the current session for the configured application origin",
   assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
 });
 
+test("unverified student accounts cannot access student features", async () => {
+  class UnverifiedStudentDB extends StudentMockD1 {
+    prepare(sql) {
+      const prepared = super.prepare(sql);
+      if (!sql.includes("FROM sessions JOIN users")) return prepared;
+      return {
+        bind: (...values) => { prepared.bind(...values); return {
+          first: async () => ({ id: "student-1", email: "student@example.test", full_name: "Test Student", email_verified_at: null }),
+          all: prepared.all,
+          run: prepared.run
+        }; }
+      };
+    }
+  }
+  const response = await worker.fetch(studentRequest("/api/student/profile", "GET"), {
+    DB: new UnverifiedStudentDB(), APP_ORIGIN: "https://app.example.test"
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, "EMAIL_VERIFICATION_REQUIRED");
+});
+
 test("student endpoints require an authenticated session", async () => {
   const response = await worker.fetch(request("/api/student/saved"), { DB: new MockD1() });
   assert.equal(response.status, 401);
@@ -139,7 +160,7 @@ test("admin can deactivate an official discovery source", async () => {
       const prepared = {
         bind: (...values) => { statement.values = values; return prepared; },
         first: async () => {
-          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin" };
+          if (sql.includes("FROM sessions JOIN users")) return { id: "admin-1", role: "admin", email_verified_at: "2026-11-29T00:00:00.000Z" };
           if (sql.includes("SELECT id FROM scholarship_sources")) return { id: "123e4567-e89b-12d3-a456-426614174000" };
           return null;
         },
@@ -286,7 +307,7 @@ class StudentMockD1 extends MockD1 {
       bind: (...values) => { statement.values = values; return prepared; },
       first: async () => {
         if (sql.includes("FROM sessions JOIN users")) return {
-          id: "student-1", email: "student@example.test", full_name: "Test Student", country_of_residence: "Kenya", preferred_destinations: '["Canada"]'
+          id: "student-1", email: "student@example.test", full_name: "Test Student", country_of_residence: "Kenya", email_verified_at: "2026-11-29T00:00:00.000Z", preferred_destinations: '["Canada"]'
         };
         if (sql.includes("FROM scholarships WHERE id =")) return null;
         if (sql.includes("FROM applications WHERE id = ? AND user_id = ?")) return null;
