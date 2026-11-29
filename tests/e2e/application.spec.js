@@ -39,18 +39,25 @@ test("account page reports API connectivity failures", async ({ page }) => {
 });
 
 test("directory displays an honest empty state and submits search filters", async ({ page }) => {
-  let requestedUrl = "";
-  await page.route("**/*", async route => {
-    if (!route.request().url().includes("scholarships")) return route.continue();
-    requestedUrl = route.request().url();
-    await route.fulfill({
-      status: 200, contentType: "application/json",
-      body: JSON.stringify({ scholarships: [], count: 0, limit: 20, offset: 0, has_more: false })
-    });
+  await page.addInitScript(() => {
+    window.FAS_API_BASE = window.location.origin;
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.includes("/api/scholarships")) {
+        window.__lastScholarshipRequest = url;
+        return Promise.resolve(new Response(JSON.stringify({
+          scholarships: [], count: 0, limit: 20, offset: 0, has_more: false
+        }), { status: 200, headers: { "content-type": "application/json" } }));
+      }
+      if (url.includes("/api/student/recommendations")) {
+        return Promise.resolve(new Response(JSON.stringify({ error: "Sign in required." }), {
+          status: 401, headers: { "content-type": "application/json" }
+        }));
+      }
+      return originalFetch(input, options);
+    };
   });
-  await page.route(`${API}/api/student/recommendations`, route =>
-    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Sign in required." }) })
-  );
 
   await page.goto("/directory.html");
   await expect(page.locator("#status")).toContainText("No published verified scholarships");
@@ -58,7 +65,8 @@ test("directory displays an honest empty state and submits search filters", asyn
   await page.locator("#country").fill("Canada");
   await page.locator("#level").selectOption("Masters");
   await page.getByRole("button", { name: "Search scholarships" }).click();
-  await expect.poll(() => requestedUrl).toContain("q=computer");
+  await expect.poll(() => page.evaluate(() => window.__lastScholarshipRequest || "")).toContain("q=computer");
+  const requestedUrl = await page.evaluate(() => window.__lastScholarshipRequest);
   expect(requestedUrl).toContain("country=Canada");
   expect(requestedUrl).toContain("level=Masters");
   await expect(page.locator("#results")).toContainText("No verified scholarships match");
