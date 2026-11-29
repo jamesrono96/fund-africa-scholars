@@ -40,7 +40,7 @@ async function init(){
    $("save-button").classList.add("hidden");$("track-button").classList.add("hidden");
    const aside=document.querySelector(".side");
    aside.querySelector("h2").textContent="Unlock full opportunities";
-   const join=document.createElement("a");join.className="btn";join.href="account.html#register-form";join.textContent="Register / sign in";
+   const join=document.createElement("a");join.className="btn";join.href="account.html?mode=register#register-form";join.textContent="Register / sign in";
    aside.insertBefore(join,aside.querySelector("#status"));
    say("This opportunity's school name and full details are available to verified lifetime members.");
    return;
