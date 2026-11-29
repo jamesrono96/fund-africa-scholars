@@ -75,7 +75,7 @@ test("directory displays an honest empty state and submits search filters", asyn
   expect(requestedUrl).toContain("level=Masters");
   await expect(page.locator("#results")).toContainText("7 scholarship opportunities");
   await expect(page.locator("#results")).not.toContainText("Example University");
-  await expect(page.locator("#results a")).toHaveAttribute("href", "account.html#register-form");
+  await expect(page.locator("#results a")).toHaveAttribute("href", "account.html?mode=register#register-form");
 });
 
 test("student can register and sign out in the account interface", async ({ page }) => {
