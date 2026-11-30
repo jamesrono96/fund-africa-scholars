@@ -62,8 +62,20 @@ jobs:
           node --input-type=module -e '
             import fs from "node:fs";
             const data = JSON.parse(fs.readFileSync("/tmp/fas-scholarships.json", "utf8"));
-            if (!Array.isArray(data.scholarships) || typeof data.count !== "number") {
+            const freePreview =
+              data.access === "country_counts" &&
+              Array.isArray(data.countries) &&
+              typeof data.total_opportunities === "number";
+            const memberResults =
+              data.access === "member" &&
+              Array.isArray(data.scholarships) &&
+              typeof data.count === "number";
+            if (!freePreview && !memberResults) {
               throw new Error("Unexpected public scholarship response shape");
             }
-            console.log("Public scholarship endpoint returned a valid response.");
+            console.log(
+              freePreview
+                ? "Public scholarship endpoint returned the expected free country-count preview."
+                : "Public scholarship endpoint returned member scholarship results."
+            );
           '
