@@ -14,7 +14,7 @@ function renderUsers(data){
   tr.append(cell((u.full_name||"Unnamed student")+" · "+u.email),cell(u.country_of_residence),cell(u.role),cell(u.email_verified_at?"Verified":"Not verified"),cell(u.membership_status?(u.membership_type+" · "+u.membership_status):"No membership"),cell(u.created_at));
   body.append(tr);
  }
- if(!body.children.length){const tr=document.createElement("tr"),td=cell("No student accounts found.");td.colSpan=6;tr.append(td);body.append(tr);}
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No student accounts found.");td.colSpan=7;tr.append(td);body.append(tr);}
  $("users-previous").disabled=usersOffset===0;$("users-next").disabled=!data.has_more;
  msg("users-message",(data.count||0)+" account(s) shown · offset "+usersOffset+".");
 }
@@ -28,16 +28,32 @@ function renderSubscriptions(data){
   const tr=document.createElement("tr");
   const amount=(s.currency==="USD"?"$":"KSh ")+(s.amount_minor/100).toFixed(2);
   tr.append(cell((s.full_name||"Student")+" · "+s.email),cell(s.plan_key),cell(amount+" "+s.currency),cell(s.status+(s.cancel_at_period_end?" · will not renew":"")),cell(s.current_period_end),cell(s.successful_payments));
-  body.append(tr);
+  const action=document.createElement("td");
+  if(s.can_cancel){
+   const button=document.createElement("button");button.type="button";button.className="btn secondary";button.textContent="Cancel renewal";button.dataset.cancelSubscription=s.id;
+   action.append(button);
+  }else action.textContent="—";
+  tr.append(action);body.append(tr);
  }
  if(!body.children.length){const tr=document.createElement("tr"),td=cell("No subscriptions found.");td.colSpan=6;tr.append(td);body.append(tr);}
  $("subscriptions-previous").disabled=subscriptionsOffset===0;
  $("subscriptions-next").disabled=!data.has_more;
  msg("subscriptions-message",(data.count||0)+" subscription(s) shown · offset "+subscriptionsOffset+".");
 }
+async function cancelSubscription(id){
+ if(!window.confirm("Cancel future renewals for this subscription? The student keeps Premium access until the paid period ends."))return;
+ try{
+  await api("/api/admin/subscriptions/"+encodeURIComponent(id)+"/cancel",{method:"POST"});
+  msg("subscriptions-message","Future renewals cancelled. Refreshing subscription list.");
+  await loadSubscriptions();
+ }catch(error){msg("subscriptions-message",error.message,"error");}
+}
 async function loadSubscriptions(){
- try{const data=await api("/api/admin/subscriptions?limit="+pageSize+"&offset="+subscriptionsOffset);renderSubscriptions(data);}
- catch(error){msg("subscriptions-message",error.message,"error");}
+ try{
+  const data=await api("/api/admin/subscriptions?limit="+pageSize+"&offset="+subscriptionsOffset);
+  renderSubscriptions(data);
+  document.querySelectorAll("[data-cancel-subscription]").forEach(button=>button.addEventListener("click",()=>cancelSubscription(button.dataset.cancelSubscription)));
+ }catch(error){msg("subscriptions-message",error.message,"error");}
 }
 function renderAudit(data){
  const body=$("admin-audit");body.replaceChildren();
