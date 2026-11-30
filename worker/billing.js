@@ -227,10 +227,12 @@ async function handleWebhook(request, env) {
       ).bind(intent.user_id).first();
       const existingEnd = existing && new Date(existing.current_period_end) > now
         ? existing.current_period_end : now.toISOString();
-      const periodEnd = addBillingPeriod(existingEnd, intent.plan_key);
+      const periodEnd = providerNextPaymentDate && Number.isFinite(Date.parse(providerNextPaymentDate))
+        ? new Date(providerNextPaymentDate).toISOString() : addBillingPeriod(existingEnd, intent.plan_key);
       const subscriptionId = existing?.id || crypto.randomUUID();
       let providerSubscriptionCode = data.subscription?.subscription_code || data.subscription_code || existing?.provider_subscription_code || null;
-      if (!providerSubscriptionCode) {
+      let providerNextPaymentDate = data.subscription?.next_payment_date || data.next_payment_date || null;
+      if (!providerSubscriptionCode || !providerNextPaymentDate) {
         const pendingEvent = await env.DB.prepare(`
           SELECT payload_summary_json FROM subscription_events
           WHERE event_type = 'subscription.create'
@@ -238,7 +240,11 @@ async function handleWebhook(request, env) {
           ORDER BY created_at DESC LIMIT 1
         `).bind((await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(intent.user_id).first())?.email || "").first();
         if (pendingEvent) {
-          try { providerSubscriptionCode = JSON.parse(pendingEvent.payload_summary_json).subscription_code || null; } catch {}
+          try {
+            const prior = JSON.parse(pendingEvent.payload_summary_json);
+            providerSubscriptionCode = providerSubscriptionCode || prior.subscription_code || null;
+            providerNextPaymentDate = providerNextPaymentDate || prior.next_payment_date || null;
+          } catch {}
         }
       }
       const customerCode = data.customer?.customer_code || existing?.provider_customer_code || null;
@@ -341,7 +347,7 @@ async function handleWebhook(request, env) {
     INSERT OR IGNORE INTO subscription_events (id, event_key, event_type, provider_reference, payload_summary_json)
     VALUES (?, ?, ?, ?, ?)
   `).bind(crypto.randomUUID(), eventKey, eventType || "unknown", reference,
-    JSON.stringify({ reference, status: data.status || null, customer_email: data.customer?.email || data.customer_email || null, subscription_code: data.subscription_code || data.subscription?.subscription_code || null })).run();
+    JSON.stringify({ reference, status: data.status || null, customer_email: data.customer?.email || data.customer_email || null, subscription_code: data.subscription_code || data.subscription?.subscription_code || null, next_payment_date: data.next_payment_date || data.subscription?.next_payment_date || null })).run();
   return json({ received: true });
 }
 
