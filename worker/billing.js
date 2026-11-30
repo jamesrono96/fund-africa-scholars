@@ -133,6 +133,16 @@ async function checkout(request, env) {
   if (activeSubscription) {
     return json({ error: "You already have an active Premium subscription. Duplicate subscriptions are blocked to prevent double billing. Contact support to change your plan." }, 409);
   }
+  const lifetimeEntitlement = await env.DB.prepare(`
+    SELECT m.id FROM memberships m
+    JOIN payments p ON p.id = m.payment_id AND p.user_id = m.user_id
+    WHERE m.user_id = ? AND m.membership_type = 'lifetime' AND m.status = 'active'
+      AND m.ends_at IS NULL AND p.status = 'succeeded' AND p.verified_at IS NOT NULL
+      AND p.amount_minor = 500 AND p.currency = 'USD' LIMIT 1
+  `).bind(user.id).first();
+  if (lifetimeEntitlement) {
+    return json({ error: "Your account already has a valid lifetime Premium entitlement. No new subscription is needed." }, 409);
+  }
   const pendingIntent = await env.DB.prepare(`
     SELECT id FROM payment_intents
     WHERE user_id = ? AND status = 'pending'
