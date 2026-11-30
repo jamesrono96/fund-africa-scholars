@@ -20,7 +20,7 @@ const verifiedScholarship = {
   }
 };
 
-test("verified lifetime member sees full scholarship information and official source link", async ({ page }) => {
+test("verified Premium member sees full scholarship information and official source link", async ({ page }) => {
   await page.route(`${API}/api/scholarships/verified-test-1`, route =>
     route.fulfill({
       status: 200,
@@ -49,14 +49,14 @@ test("free visitor sees an unlock notice and never receives the institution name
       status: 402,
       contentType: "application/json",
       body: JSON.stringify({
-        error: "Join as a verified lifetime member to reveal the school, scholarship title and full opportunity details.",
+        error: "Choose a Premium subscription to reveal the school, scholarship title and full opportunity details.",
         code: "PREMIUM_MEMBERSHIP_REQUIRED"
       })
     })
   );
   await page.goto("/scholarship.html?id=verified-test-1");
   await expect(page.getByRole("heading", { name: "Unlock school and scholarship details" })).toBeVisible();
-  await expect(page.locator("#provider")).toContainText("Verified lifetime membership required");
+  await expect(page.locator("#provider")).toContainText("Premium membership required");
   await expect(page.locator("#description")).toContainText("number of verified opportunities");
   await expect(page.locator("#provider")).not.toContainText("Example International University");
   await expect(page.locator(".side").getByRole("link", { name: "Register / sign in" })).toHaveAttribute("href", "account.html?mode=register#register-form");
