@@ -144,8 +144,10 @@ async function checkout(request, env) {
 
   const reference = "FAS_" + crypto.randomUUID().replaceAll("-", "");
   const intentId = crypto.randomUUID();
-  const callbackOrigin = (env.APP_ORIGIN || (env.APP_ORIGINS || "").split(",")[0] || "").trim();
-  const callbackUrl = callbackOrigin ? callbackOrigin + "/dashboard.html?billing=return" : undefined;
+  const callbackOrigin = request.headers.get("Origin") || "";
+  const callbackPath = new URL(callbackOrigin || "https://invalid.example").hostname.endsWith("github.io")
+    ? "/fund-africa-scholars/dashboard.html" : "/dashboard.html";
+  const callbackUrl = callbackOrigin ? callbackOrigin + callbackPath + "?billing=return" : undefined;
   await env.DB.prepare(`
     INSERT INTO payment_intents
       (id, user_id, plan_key, currency, amount_minor, provider_plan_code, provider_reference, status)
