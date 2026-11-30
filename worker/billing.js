@@ -125,6 +125,22 @@ async function checkout(request, env) {
   if (typeof planCode !== "string" || !/^PLN_[A-Za-z0-9]+$/.test(planCode)) {
     return json({ error: "The selected test subscription plan has not been configured in Paystack." }, 503);
   }
+  const activeSubscription = await env.DB.prepare(`
+    SELECT id FROM subscriptions
+    WHERE user_id = ? AND status IN ('active', 'non_renewing', 'attention')
+      AND current_period_end > ? LIMIT 1
+  `).bind(user.id, new Date().toISOString()).first();
+  if (activeSubscription) {
+    return json({ error: "You already have an active Premium subscription. Duplicate subscriptions are blocked to prevent double billing. Contact support to change your plan." }, 409);
+  }
+  const pendingIntent = await env.DB.prepare(`
+    SELECT id FROM payment_intents
+    WHERE user_id = ? AND status = 'pending'
+      AND created_at > datetime('now', '-30 minutes') LIMIT 1
+  `).bind(user.id).first();
+  if (pendingIntent) {
+    return json({ error: "A checkout is already pending. Complete it or wait 30 minutes before starting another." }, 409);
+  }
 
   const reference = "FAS_" + crypto.randomUUID().replaceAll("-", "");
   const intentId = crypto.randomUUID();
