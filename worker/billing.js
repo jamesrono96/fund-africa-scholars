@@ -89,6 +89,62 @@ async function paystackRequest(env, path, body) {
   return payload.data || {};
 }
 
+export async function cancelProviderSubscription(env, subscription) {
+  if (!testConfiguration(env)) throw new Error("Subscription management is available only in the configured test environment.");
+  const code = subscription?.provider_subscription_code;
+  if (typeof code !== "string" || !/^SUB_[A-Za-z0-9]+$/.test(code)) {
+    throw new Error("The provider subscription reference is not available.");
+  }
+  const headers = { authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` };
+  const fetchedResponse = await fetch("https://api.paystack.co/subscription/" + encodeURIComponent(code), { headers });
+  const fetched = await fetchedResponse.json().catch(() => ({}));
+  if (!fetchedResponse.ok || fetched.status !== true || !fetched.data?.email_token ||
+      fetched.data?.subscription_code !== code || fetched.data?.domain !== "test") {
+    throw new Error("The test provider could not verify this subscription for cancellation.");
+  }
+  if (subscription.email && fetched.data.customer?.email &&
+      subscription.email.toLowerCase() !== fetched.data.customer.email.toLowerCase()) {
+    throw new Error("The provider subscription does not belong to this account.");
+  }
+  const disabled = await fetch("https://api.paystack.co/subscription/disable", {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ code, token: fetched.data.email_token })
+  });
+  const result = await disabled.json().catch(() => ({}));
+  if (!disabled.ok || result.status !== true) {
+    throw new Error("The payment provider could not cancel future renewals.");
+  }
+  return result.data || {};
+}
+
+async function cancelSubscription(request, env) {
+  if (!originAllowed(request, env)) return json({ error: "Request origin is not allowed." }, 403);
+  const user = await signedInUser(request, env.DB);
+  if (!user || user.role !== "student") return json({ error: "Please sign in as a student." }, 401);
+  if (!testConfiguration(env)) return json({ error: "Subscription cancellation is available only in the configured test environment." }, 503);
+  const subscription = await env.DB.prepare(`
+    SELECT s.*, u.email FROM subscriptions s
+    JOIN users u ON u.id = s.user_id WHERE s.user_id = ? LIMIT 1
+  `).bind(user.id).first();
+  if (!subscription || !subscription.provider_subscription_code) {
+    return json({ error: "No provider-managed subscription is available to cancel." }, 404);
+  }
+  if (subscription.status === "non_renewing" || subscription.cancel_at_period_end) {
+    return json({ message: "Your subscription is already set not to renew.", cancel_at_period_end: true });
+  }
+  try {
+    await cancelProviderSubscription(env, subscription);
+    await env.DB.prepare(`
+      UPDATE subscriptions SET status = 'non_renewing', cancel_at_period_end = 1,
+        updated_at = CURRENT_TIMESTAMP WHERE id = ?
+    `).bind(subscription.id).run();
+    return json({ message: "Automatic renewal has been cancelled. Premium access remains available through the paid period.", cancel_at_period_end: true });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Unable to cancel subscription." }, 502);
+  }
+}
+
 async function verifySignature(rawBody, signature, secret) {
   if (!signature || !secret) return false;
   const key = await crypto.subtle.importKey(
@@ -370,6 +426,9 @@ export async function handleBilling(request, env, url) {
   }
   if (url.pathname === "/api/billing/checkout" && request.method === "POST") {
     return checkout(request, env);
+  }
+  if (url.pathname === "/api/billing/cancel" && request.method === "POST") {
+    return cancelSubscription(request, env);
   }
   if (url.pathname === "/api/billing/checkout-status" && request.method === "GET") {
     const user = await signedInUser(request, env.DB);
