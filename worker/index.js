@@ -146,7 +146,7 @@ async function currentUser(request, db) {
   const tokenHash = await sha256(token);
   const row = await db.prepare(`
     SELECT users.id, users.email, users.full_name, users.country_of_residence,
-           users.preferred_destinations, users.role, users.email_verified_at,
+           users.phone_number, users.preferred_destinations, users.role, users.email_verified_at,
            sessions.id AS session_id, sessions.expires_at
     FROM sessions
     JOIN users ON users.id = sessions.user_id
@@ -194,6 +194,7 @@ function publicUser(user) {
     email: user.email,
     full_name: user.full_name,
     country_of_residence: user.country_of_residence,
+    phone_number: user.phone_number || null,
     preferred_destinations: user.preferred_destinations,
     role: user.role,
     email_verified: Boolean(user.email_verified_at)
