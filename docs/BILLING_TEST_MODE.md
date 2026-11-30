@@ -13,7 +13,7 @@
 
 Paystack's Subscriptions product supports recurring card payments (and Direct Debit in Nigeria). It does not automatically debit M-Pesa for recurring subscriptions. This first integration therefore uses card-based recurring plans only. M-Pesa requires a separately initiated renewal flow and is not enabled by this implementation.
 
-Paystack supports KES and USD for Kenyan businesses. Confirm the merchant's approved settlement currencies and bank-account setup with Paystack before production.
+Paystack's supported-currency documentation lists both KES and USD for Kenya. However, the current Plan API reference's explicit currency enum lists NGN, GHS, ZAR and USD, not KES. Therefore, KES recurring-plan creation must be verified directly in Paystack Test Mode before treating KES auto-renew as supported. If Paystack rejects KES plan creation, do not silently substitute a currency or amount: pause KES recurring checkout and decide whether to offer KES as a manually initiated renewal or select another provider. Confirm the merchant's approved settlement currencies and bank-account setup with Paystack before production.
 
 ## Test-only safety controls
 
@@ -81,6 +81,7 @@ The migration has not been applied to any shared D1 database. Apply it to a disp
 
 - M-Pesa recurring debits (Paystack does not support them for subscriptions).
 - A customer self-service cancellation flow using Paystack's subscription email token.
+- Administrator actions to cancel or suspend a provider subscription (the current admin view is read-only).
 - Live payment processing.
 - Production deployment or live database migration.
 - Live provider plan codes, secret keys or webhook configuration.
