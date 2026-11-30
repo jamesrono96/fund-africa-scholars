@@ -76,7 +76,7 @@ test.describe("responsive page smoke checks", () => {
     await expect(country.locator("option")).toHaveCount(124);
     await country.selectOption({ label: "Kenya" });
     await expect(page.locator("#phone-prefix")).toHaveValue("+254");
-    await expect(page.locator("#register-phone")).toBeRequired();
+    await expect(page.locator("#register-phone")).toHaveAttribute("required", "");
     await country.selectOption({ label: "Somalia" });
     await expect(page.locator("#phone-prefix")).toHaveValue("+252");
     await country.selectOption({ label: "United States" });
