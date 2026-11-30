@@ -296,10 +296,10 @@
           ? "Premium " + planLabel + " membership active"
           : "Choose your Premium membership";
         banner.querySelector("[data-membership-copy]").textContent = member
-          ? "Your Premium access is active through " + (subscription.ends_at ? new Date(subscription.ends_at).toLocaleDateString() : "lifetime") + ". " + (subscription.cancel_at_period_end ? "It is set not to renew." : "Your membership status is up to date.")
+          ? "Your Premium access is active through " + (subscription.ends_at ? new Date(subscription.ends_at).toLocaleDateString() : "lifetime") + ". " + (subscription.cancel_at_period_end ? "It is set not to renew." : subscription.status === "attention" ? "Your latest renewal needs attention; access remains available through the paid period." : "Your membership status is up to date.")
           : "Scholarship browsing is free. Premium unlocks saved scholarships, application tracking, deadline watch, private notes and personalised recommendations. Monthly: KSh 250 / $2. Annual: KSh 2,000 / $15. No free trial.";
         const checkout = $("membership-checkout");
-        if (checkout) checkout.classList.toggle("hidden", member && !subscription.cancel_at_period_end);
+        if (checkout) checkout.classList.toggle("hidden", member);
         const billingMessage = $("membership-message");
         if (billingMessage && new URLSearchParams(window.location.search).get("billing") === "return") {
           const reference = new URLSearchParams(window.location.search).get("reference");
