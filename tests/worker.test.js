@@ -59,6 +59,31 @@ test("CORS allows only the configured custom-domain site origins", async () => {
   assert.equal(blocked.headers.get("access-control-allow-origin"), null);
 });
 
+test("registration requires a supported country and matching international phone prefix", async () => {
+  const db = new MockD1();
+  const base = {
+    email: "student@example.com",
+    password: "long-secure-password",
+    full_name: "Student Name"
+  };
+  const missingCountry = await worker.fetch(request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://app.example.test" },
+    body: JSON.stringify({ ...base, phone_number: "+254712345678" })
+  }), { DB: db, APP_ORIGIN: "https://app.example.test" });
+  assert.equal(missingCountry.status, 400);
+  assert.match((await missingCountry.json()).error, /select a valid country/i);
+
+  const wrongDialCode = await worker.fetch(request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://app.example.test" },
+    body: JSON.stringify({ ...base, country_of_residence: "Kenya", phone_number: "+252612345678" })
+  }), { DB: db, APP_ORIGIN: "https://app.example.test" });
+  assert.equal(wrongDialCode.status, 400);
+  assert.match((await wrongDialCode.json()).error, /calling code/i);
+  assert.equal(db.statements.length, 0);
+});
+
 test("registration rejects an untrusted origin before database access", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/auth/register", {
