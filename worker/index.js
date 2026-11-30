@@ -2,6 +2,7 @@ import { readJsonLimited } from "./request.js";
 import { handleAdmin } from "./admin.js";
 import { handleStudent } from "./student.js";
 import { handleDiscovery, runScheduledDiscovery } from "./discovery.js";
+import { COUNTRY_DIAL_CODES } from "./countries.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -203,7 +204,7 @@ async function authRegister(request, env) {
   if (!isAllowedOrigin(request, env)) return json({ error: "Request origin is not allowed." }, 403);
   const parsed = await readJson(request);
   if (parsed.error) return json({ error: parsed.error }, 400);
-  const { email, password, full_name, country_of_residence = null } = parsed.body;
+  const { email, password, full_name, country_of_residence, phone_number } = parsed.body;
   if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return json({ error: "Enter a valid email address." }, 400);
   }
@@ -213,8 +214,12 @@ async function authRegister(request, env) {
   if (typeof password !== "string" || password.length < 12 || password.length > 128) {
     return json({ error: "Your password must be 12–128 characters long." }, 400);
   }
-  if (country_of_residence !== null && (typeof country_of_residence !== "string" || country_of_residence.length > 80)) {
-    return json({ error: "Invalid country value." }, 400);
+  if (typeof country_of_residence !== "string" || !COUNTRY_DIAL_CODES.has(country_of_residence)) {
+    return json({ error: "Please select a valid country of residence." }, 400);
+  }
+  const dialCode = COUNTRY_DIAL_CODES.get(country_of_residence);
+  if (typeof phone_number !== "string" || !/^\\+[1-9][0-9]{6,14}$/.test(phone_number) || !phone_number.startsWith("+" + dialCode)) {
+    return json({ error: "Enter a valid phone number with the calling code for your selected country." }, 400);
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -232,12 +237,12 @@ async function authRegister(request, env) {
   const userId = crypto.randomUUID();
   try {
     await env.DB.prepare(`
-      INSERT INTO users (id, email, password_hash, full_name, country_of_residence, role)
-      VALUES (?, ?, ?, ?, ?, 'student')
-    `).bind(userId, normalizedEmail, passwordRecord.encoded, full_name.trim(), country_of_residence).run();
+      INSERT INTO users (id, email, password_hash, full_name, country_of_residence, phone_number, role)
+      VALUES (?, ?, ?, ?, ?, ?, 'student')
+    `).bind(userId, normalizedEmail, passwordRecord.encoded, full_name.trim(), country_of_residence, phone_number).run();
     const token = await createSession(env.DB, userId);
     await clearFailures(env.DB, "register:" + normalizedEmail);
-    return json({ user: { id: userId, email: normalizedEmail, full_name: full_name.trim(), country_of_residence, role: "student", email_verified: false } }, 201, {
+    return json({ user: { id: userId, email: normalizedEmail, full_name: full_name.trim(), country_of_residence, phone_number, role: "student", email_verified: false } }, 201, {
       "set-cookie": sessionCookie(token)
     });
   } catch {
