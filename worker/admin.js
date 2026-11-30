@@ -32,7 +32,9 @@ async function adminUser(request, db) {
   return row && row.role === "admin" && row.email_verified_at ? row : null;
 }
 function originAllowed(request, env) {
-  return Boolean(env.APP_ORIGIN && request.headers.get("Origin") === env.APP_ORIGIN);
+  const origin = request.headers.get("Origin");
+  const configured = env.APP_ORIGINS || env.APP_ORIGIN || "";
+  return Boolean(origin && configured.split(",").map(value => value.trim()).includes(origin));
 }
 async function bodyJson(request) {
   return readJsonLimited(request, 8192);
