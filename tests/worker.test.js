@@ -39,6 +39,31 @@ test("API returns a clear unavailable response when D1 is not configured", async
   assert.match((await response.json()).error, /Database is not configured/);
 });
 
+test("billing webhook is locked when test-mode configuration is absent", async () => {
+  const response = await worker.fetch(request("/api/billing/webhook", { method: "POST", body: "{}" }), {
+    DB: new MockD1(),
+    APP_ENV: "test"
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /Test webhook is not configured/);
+});
+
+test("billing checkout requires an authenticated student even with a test key", async () => {
+  const response = await worker.fetch(request("/api/billing/checkout", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://app.example.test" },
+    body: JSON.stringify({ plan_key: "monthly", currency: "KES" })
+  }), {
+    DB: new MockD1(),
+    APP_ORIGIN: "https://app.example.test",
+    PAYMENT_MODE: "test",
+    PAYMENTS_ENABLED: "true",
+    PAYSTACK_SECRET_KEY: "sk_test_not_a_real_key"
+  });
+  assert.equal(response.status, 401);
+  assert.match((await response.json()).error, /sign in as a student/i);
+});
+
 
 test("CORS allows only the configured custom-domain site origins", async () => {
   const env = {
