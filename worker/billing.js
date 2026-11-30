@@ -170,6 +170,7 @@ async function checkout(request, env) {
       amount: plan.amountMinor,
       currency,
       plan: planCode,
+      channels: ["card"],
       reference,
       metadata: { user_id: user.id, plan_key: planKey, currency, environment: "test" },
       ...(callbackUrl ? { callback_url: callbackUrl } : {})
