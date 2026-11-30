@@ -28,13 +28,13 @@ async function init(){
   if(e.status===402||e.code==="PREMIUM_MEMBERSHIP_REQUIRED"){
    document.title="Unlock scholarship details | Fund Africa Scholars";
    $("title").textContent="Unlock school and scholarship details";
-   $("provider").textContent="Verified lifetime membership required";
+   $("provider").textContent="Premium membership required";
    $("funding-tag").textContent="MEMBER ACCESS";
    $("facts").replaceChildren();
-   $("description").textContent="Free visitors can browse the number of verified opportunities available in each destination country. Join as a verified lifetime member to reveal the scholarship title, school or university name, eligibility, funding information and official application link.";
-   $("eligibility").textContent="Create an account or sign in, then activate your USD $5 one-time lifetime membership when payments become available.";
+   $("description").textContent="Free visitors can browse public scholarship previews. Subscribe to Premium monthly or annually to reveal the scholarship title, school or university name, eligibility, funding information and official application link.";
+   $("eligibility").textContent="Create an account or sign in, then choose Premium monthly (KSh 250 / $2) or annually (KSh 2,000 / $15). No free trial.";
    $("subjects").textContent="School identities and individual opportunity details are member-only.";
-   $("funding").textContent="Lifetime membership is planned at USD $5. Payments are not enabled yet.";
+   $("funding").textContent="Premium pricing is KSh 250 monthly / USD $2 or KSh 2,000 annually / USD $15. Checkout is being prepared in test mode; live payments are not enabled.";
    $("source").textContent="The exact institution and official application link are hidden in the free preview.";
    $("official-link").classList.add("hidden");
    $("save-button").classList.add("hidden");$("track-button").classList.add("hidden");
@@ -42,7 +42,7 @@ async function init(){
    aside.querySelector("h2").textContent="Unlock full opportunities";
    const join=document.createElement("a");join.className="btn";join.href="account.html?mode=register#register-form";join.textContent="Register / sign in";
    aside.insertBefore(join,aside.querySelector("#status"));
-   say("This opportunity's school name and full details are available to verified lifetime members.");
+   say("This opportunity's school name and full details are available to Premium subscribers.");
    return;
   }
   $("title").textContent="Scholarship unavailable";say(e.message,true);
