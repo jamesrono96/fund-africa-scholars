@@ -249,6 +249,49 @@
   $("saved-tab").addEventListener("click", () => showTab("saved"));
   $("apps-tab").addEventListener("click", () => showTab("apps"));
   $("profile-tab").addEventListener("click", () => showTab("profile"));
+  async function startSubscription(planKey) {
+    const buttons = [...document.querySelectorAll("[data-subscribe-plan]")];
+    buttons.forEach(button => { button.disabled = true; });
+    const notice = $("membership-message");
+    notice.textContent = "Preparing secure test checkout…";
+    notice.className = "message";
+    try {
+      const result = await api("/api/billing/checkout", {
+        method: "POST",
+        body: { plan_key: planKey, currency: $("membership-currency").value }
+      });
+      if (result.mode !== "test" || !result.authorization_url) {
+        throw new Error("A valid test checkout URL was not returned. No payment was started.");
+      }
+      window.location.assign(result.authorization_url);
+    } catch (error) {
+      notice.textContent = error.message + " Live payments remain disabled.";
+      notice.className = "message error";
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+  document.querySelectorAll("[data-subscribe-plan]").forEach(button => {
+    button.addEventListener("click", () => startSubscription(button.dataset.subscribePlan));
+  });
+
+  async function cancelMySubscription() {
+    if (!window.confirm("Cancel automatic renewal? Your Premium access will continue until the paid period ends.")) return;
+    const button = $("cancel-membership");
+    if (button) button.disabled = true;
+    const notice = $("membership-message");
+    try {
+      const result = await api("/api/billing/cancel", { method: "POST", body: {} });
+      if (notice) notice.textContent = result.message || "Future renewals cancelled.";
+      window.location.reload();
+    } catch (error) {
+      if (notice) notice.textContent = error.message;
+      if (button) button.disabled = false;
+    }
+  }
+  const cancelMembershipButton = $("cancel-membership");
+  if (cancelMembershipButton) cancelMembershipButton.addEventListener("click", cancelMySubscription);
+
   async function init() {
     if (!API_BASE) {
       $("profile-line").textContent = "Student account features are not connected yet.";
@@ -264,18 +307,38 @@
       const banner = $("membership-panel");
       if (banner) {
         banner.classList.remove("hidden");
+        const subscription = membership.membership || {};
+        const planLabel = subscription.plan_key === "annual" ? "Annual" : subscription.plan_key === "monthly" ? "Monthly" : "Lifetime";
         banner.querySelector("[data-membership-title]").textContent = member
-          ? "Lifetime membership active"
-          : "Unlock all five premium student tools";
+          ? "Premium " + planLabel + " membership active"
+          : "Choose your Premium membership";
         banner.querySelector("[data-membership-copy]").textContent = member
-          ? "Your USD $5 lifetime membership is active. All five premium features are enabled for your account."
-          : "Scholarship browsing is free. A one-time USD $5 lifetime membership will unlock saved scholarships, application tracking, deadline watch, private notes and personalised recommendations. Payments are not available yet.";
+          ? "Your Premium access is active through " + (subscription.ends_at ? new Date(subscription.ends_at).toLocaleDateString() : "lifetime") + ". " + (subscription.cancel_at_period_end ? "It is set not to renew." : subscription.status === "attention" ? "Your latest renewal needs attention; access remains available through the paid period." : "Your membership status is up to date.")
+          : "Scholarship browsing is free. Premium unlocks saved scholarships, application tracking, deadline watch, private notes and personalised recommendations. Monthly: KSh 250 / $2. Annual: KSh 2,000 / $15. No free trial.";
+        const checkout = $("membership-checkout");
+        if (checkout) checkout.classList.toggle("hidden", member);
+        const cancelButton = $("cancel-membership");
+        if (cancelButton) cancelButton.classList.toggle("hidden", !(member && subscription.type === "recurring" && !subscription.cancel_at_period_end));
+        const billingMessage = $("membership-message");
+        if (billingMessage && new URLSearchParams(window.location.search).get("billing") === "return") {
+          const reference = new URLSearchParams(window.location.search).get("reference");
+          if (reference) {
+            try {
+              const result = await api("/api/billing/checkout-status?reference=" + encodeURIComponent(reference));
+              billingMessage.textContent = result.payment.status === "succeeded"
+                ? "Payment verified. Your Premium membership is active."
+                : "Payment received by the provider; waiting for server-side verification. Refresh this page shortly.";
+            } catch (error) { billingMessage.textContent = error.message; }
+          } else {
+            billingMessage.textContent = "Checkout returned. Your membership will activate only after the server verifies the payment.";
+          }
+        }
       }
       if (member) {
         await Promise.all([loadSaved(), loadApplications()]);
-        message("Your lifetime member workspace is ready.");
+        message("Your Premium member workspace is ready.");
       } else {
-        const locked = "This feature is included with the USD $5 lifetime membership. Payment activation is not available yet.";
+        const locked = "This feature is included with Premium membership. Subscribe to unlock it.";
         for (const id of ["saved-list", "apps-list", "deadline-list"]) {
           const root = $(id);
           root.replaceChildren(node("p", "empty", locked));
@@ -285,7 +348,7 @@
         $("saved-tab").setAttribute("aria-disabled", "true");
         $("apps-tab").setAttribute("aria-disabled", "true");
         showTab("profile");
-        message("Your profile is available. Premium tools will unlock after verified lifetime membership.", false);
+        message("Your profile is available. Premium tools will unlock after a verified subscription payment.", false);
       }
       showTab(member ? activeTab : "profile");
     } catch (error) {

@@ -5,7 +5,7 @@ const API_BASE=window.FAS_API_BASE||"https://api.fundafricascholars.com";
 const $=id=>document.getElementById(id);
 const loginPanel=$("login-panel"),adminPanel=$("admin-panel"),form=$("scholarship-form");
 let records=[];
-let usersOffset=0,auditOffset=0;
+let usersOffset=0,auditOffset=0,subscriptionsOffset=0;
 const pageSize=25;
 function renderUsers(data){
  const body=$("admin-users");body.replaceChildren();
@@ -21,6 +21,39 @@ function renderUsers(data){
 async function loadUsers(){
  try{const data=await api("/api/admin/users?limit="+pageSize+"&offset="+usersOffset);renderUsers(data);}
  catch(error){msg("users-message",error.message,"error");}
+}
+function renderSubscriptions(data){
+ const body=$("admin-subscriptions");body.replaceChildren();
+ for(const s of data.subscriptions||[]){
+  const tr=document.createElement("tr");
+  const amount=(s.currency==="USD"?"$":"KSh ")+(s.amount_minor/100).toFixed(2);
+  tr.append(cell((s.full_name||"Student")+" · "+s.email),cell(s.plan_key),cell(amount+" "+s.currency),cell(s.status+(s.cancel_at_period_end?" · will not renew":"")),cell(s.current_period_end),cell(s.successful_payments));
+  const action=document.createElement("td");
+  if(s.can_cancel){
+   const button=document.createElement("button");button.type="button";button.className="btn secondary";button.textContent="Cancel renewal";button.dataset.cancelSubscription=s.id;
+   action.append(button);
+  }else action.textContent="—";
+  tr.append(action);body.append(tr);
+ }
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No subscriptions found.");td.colSpan=7;tr.append(td);body.append(tr);}
+ $("subscriptions-previous").disabled=subscriptionsOffset===0;
+ $("subscriptions-next").disabled=!data.has_more;
+ msg("subscriptions-message",(data.count||0)+" subscription(s) shown · offset "+subscriptionsOffset+".");
+}
+async function cancelSubscription(id){
+ if(!window.confirm("Cancel future renewals for this subscription? The student keeps Premium access until the paid period ends."))return;
+ try{
+  await api("/api/admin/subscriptions/"+encodeURIComponent(id)+"/cancel",{method:"POST"});
+  msg("subscriptions-message","Future renewals cancelled. Refreshing subscription list.");
+  await loadSubscriptions();
+ }catch(error){msg("subscriptions-message",error.message,"error");}
+}
+async function loadSubscriptions(){
+ try{
+  const data=await api("/api/admin/subscriptions?limit="+pageSize+"&offset="+subscriptionsOffset);
+  renderSubscriptions(data);
+  document.querySelectorAll("[data-cancel-subscription]").forEach(button=>button.addEventListener("click",()=>cancelSubscription(button.dataset.cancelSubscription)));
+ }catch(error){msg("subscriptions-message",error.message,"error");}
 }
 function renderAudit(data){
  const body=$("admin-audit");body.replaceChildren();
@@ -41,6 +74,9 @@ async function loadAudit(){
 $("users-refresh").addEventListener("click",()=>{usersOffset=0;loadUsers();});
 $("users-previous").addEventListener("click",()=>{usersOffset=Math.max(0,usersOffset-pageSize);loadUsers();});
 $("users-next").addEventListener("click",()=>{usersOffset+=pageSize;loadUsers();});
+$("subscriptions-refresh").addEventListener("click",()=>{subscriptionsOffset=0;loadSubscriptions();});
+$("subscriptions-previous").addEventListener("click",()=>{subscriptionsOffset=Math.max(0,subscriptionsOffset-pageSize);loadSubscriptions();});
+$("subscriptions-next").addEventListener("click",()=>{subscriptionsOffset+=pageSize;loadSubscriptions();});
 $("audit-refresh").addEventListener("click",()=>{auditOffset=0;loadAudit();});
 $("audit-previous").addEventListener("click",()=>{auditOffset=Math.max(0,auditOffset-pageSize);loadAudit();});
 $("audit-next").addEventListener("click",()=>{auditOffset+=pageSize;loadAudit();});
@@ -187,7 +223,7 @@ async function archiveRecord(id){
 }
 $("login-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!API_BASE){msg("login-message","Admin sign-in is not active until the backend is configured.","error");return;}
- try{await api("/api/auth/login",{method:"POST",body:{email:$("email").value.trim(),password:$("password").value}});const me=await api("/api/auth/me");if(me.user.role!=="admin")throw new Error("This account does not have administrator permissions.");loginPanel.classList.add("hidden");adminPanel.classList.remove("hidden");await loadRecordsWithDiscovery();await loadDiscoverySummary();await loadUsers();await loadAudit();}
+ try{await api("/api/auth/login",{method:"POST",body:{email:$("email").value.trim(),password:$("password").value}});const me=await api("/api/auth/me");if(me.user.role!=="admin")throw new Error("This account does not have administrator permissions.");loginPanel.classList.add("hidden");adminPanel.classList.remove("hidden");await loadRecordsWithDiscovery();await loadDiscoverySummary();await loadUsers();await loadSubscriptions();await loadAudit();}
  catch(error){msg("login-message",error.message,"error");}
 });
 form.addEventListener("submit",async event=>{

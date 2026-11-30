@@ -41,7 +41,8 @@ The repository remains the development workspace. The development Worker and D1 
 
 ## Phase 4 — Membership and payments
 
-- [x] Server-side lifetime entitlement checks against a verified succeeded USD 5 payment record
+- [x] Legacy lifetime entitlement checks remain available for existing members
+- [ ] Recurring monthly and annual Premium entitlement checks and Paystack test-mode billing
 - [x] Membership-status API and free-student dashboard gating
 - [x] Regression tests for unpaid premium reads and mutations
 - [ ] Owner separately approves payment integration

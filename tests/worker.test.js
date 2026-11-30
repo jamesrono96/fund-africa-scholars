@@ -39,6 +39,53 @@ test("API returns a clear unavailable response when D1 is not configured", async
   assert.match((await response.json()).error, /Database is not configured/);
 });
 
+test("billing webhook is locked when test-mode configuration is absent", async () => {
+  const response = await worker.fetch(request("/api/billing/webhook", { method: "POST", body: "{}" }), {
+    DB: new MockD1(),
+    APP_ENV: "test"
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /Test webhook is not configured/);
+});
+
+test("billing webhook rejects live credentials even when the mode says test", async () => {
+  const response = await worker.fetch(request("/api/billing/webhook", { method: "POST", body: "{}" }), {
+    DB: new MockD1(),
+    PAYMENT_MODE: "test",
+    PAYMENTS_ENABLED: "true",
+    PAYSTACK_SECRET_KEY: "sk_live_must_never_be_used"
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /Test webhook is not configured/);
+});
+
+test("student subscription cancellation remains unavailable outside configured test mode", async () => {
+  const response = await worker.fetch(studentRequest("/api/billing/cancel", "POST", {}), {
+    DB: new StudentMockD1(),
+    APP_ORIGIN: "https://app.example.test",
+    PAYMENT_MODE: "disabled",
+    PAYMENTS_ENABLED: "false"
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /configured test environment/);
+});
+
+test("billing checkout requires an authenticated student even with a test key", async () => {
+  const response = await worker.fetch(request("/api/billing/checkout", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://app.example.test" },
+    body: JSON.stringify({ plan_key: "monthly", currency: "KES" })
+  }), {
+    DB: new MockD1(),
+    APP_ORIGIN: "https://app.example.test",
+    PAYMENT_MODE: "test",
+    PAYMENTS_ENABLED: "true",
+    PAYSTACK_SECRET_KEY: "sk_test_not_a_real_key"
+  });
+  assert.equal(response.status, 401);
+  assert.match((await response.json()).error, /sign in as a student/i);
+});
+
 
 test("CORS allows only the configured custom-domain site origins", async () => {
   const env = {
@@ -412,7 +459,42 @@ test("student membership status is active only when a verified USD 5 lifetime pa
   assert.deepEqual(query.values, ["student-1"]);
 });
 
-test("unpaid student membership endpoint returns inactive lifetime entitlement", async () => {
+test("verified recurring subscription returns active Premium entitlement", async () => {
+  class ActiveSubscriptionDB extends StudentMockD1 {
+    prepare(sql) {
+      const prepared = super.prepare(sql);
+      if (sql.includes("FROM memberships m")) {
+        return { bind: (...values) => { prepared.bind(...values); return {
+          first: async () => null, all: prepared.all, run: prepared.run
+        }; } };
+      }
+      if (sql.includes("FROM subscriptions")) {
+        return { bind: (...values) => { prepared.bind(...values); return {
+          first: async () => ({
+            plan_key: "annual", currency: "KES", amount_minor: 200000,
+            status: "active", starts_at: "2026-11-30T00:00:00.000Z",
+            current_period_end: "2027-11-30T00:00:00.000Z",
+            cancel_at_period_end: 0, last_payment_at: "2026-11-30T00:00:00.000Z"
+          }),
+          all: prepared.all, run: prepared.run
+        }; } };
+      }
+      return prepared;
+    }
+  }
+  const response = await worker.fetch(studentRequest("/api/student/membership", "GET"), {
+    DB: new ActiveSubscriptionDB(), APP_ORIGIN: "https://app.example.test"
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.membership.active, true);
+  assert.equal(data.membership.type, "recurring");
+  assert.equal(data.membership.plan_key, "annual");
+  assert.equal(data.membership.amount_minor, 200000);
+  assert.equal(data.membership.cancel_at_period_end, false);
+});
+
+test("unpaid student membership endpoint returns inactive Premium entitlement and plan options", async () => {
   class UnpaidStudentDB extends StudentMockD1 {
     prepare(sql) {
       const prepared = super.prepare(sql);
@@ -431,7 +513,8 @@ test("unpaid student membership endpoint returns inactive lifetime entitlement",
   });
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.deepEqual(data.membership, { active: false, type: null, starts_at: null });
+  assert.deepEqual(data.membership, { active: false, type: null, plan_key: null, starts_at: null, ends_at: null, status: "inactive" });
+  assert.deepEqual(data.plans, [{ plan_key: "monthly", KES: 250, USD: 2 }, { plan_key: "annual", KES: 2000, USD: 15 }]);
 });
 
 test("unpaid students cannot access premium endpoints", async () => {
@@ -465,7 +548,7 @@ test("unpaid students cannot access premium endpoints", async () => {
     assert.equal(response.status, 402, method + " " + path);
     const data = await response.json();
     assert.equal(data.code, "PREMIUM_MEMBERSHIP_REQUIRED");
-    assert.deepEqual(data.price, { amount_minor: 500, currency: "USD", term: "lifetime" });
+    assert.deepEqual(data.plans, [{ plan_key: "monthly", KES: 250, USD: 2 }, { plan_key: "annual", KES: 2000, USD: 15 }]);
     assert.equal(db.statements.some(item => /^(INSERT|UPDATE|DELETE)/i.test(item.sql.trim())), false);
   }
 });

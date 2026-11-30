@@ -25,28 +25,42 @@ async function sha256(value) {
   return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function lifetimeMembership(db, userId) {
-  const membership = await db.prepare(`
+async function membershipStatus(db, userId) {
+  const lifetime = await db.prepare(`
     SELECT m.id, m.starts_at
     FROM memberships m
     JOIN payments p ON p.id = m.payment_id AND p.user_id = m.user_id
-    WHERE m.user_id = ?
-      AND m.membership_type = 'lifetime'
-      AND m.status = 'active'
-      AND m.ends_at IS NULL
-      AND p.status = 'succeeded'
-      AND p.verified_at IS NOT NULL
-      AND p.amount_minor = 500
-      AND p.currency = 'USD'
+    WHERE m.user_id = ? AND m.membership_type = 'lifetime' AND m.status = 'active'
+      AND m.ends_at IS NULL AND p.status = 'succeeded' AND p.verified_at IS NOT NULL
+      AND p.amount_minor = 500 AND p.currency = 'USD'
     LIMIT 1
   `).bind(userId).first();
-  return membership ? { active: true, type: "lifetime", starts_at: membership.starts_at } : { active: false, type: null, starts_at: null };
+  if (lifetime) return { active: true, type: "lifetime", plan_key: "lifetime", starts_at: lifetime.starts_at, ends_at: null, status: "active" };
+  const subscription = await db.prepare(`
+    SELECT plan_key, currency, amount_minor, status, starts_at, current_period_end,
+           cancel_at_period_end, last_payment_at
+    FROM subscriptions
+    WHERE user_id = ? AND status IN ('active', 'non_renewing', 'attention')
+      AND current_period_end > ?
+    LIMIT 1
+  `).bind(userId, new Date().toISOString()).first();
+  return subscription ? {
+    active: true, type: "recurring", plan_key: subscription.plan_key,
+    currency: subscription.currency, amount_minor: subscription.amount_minor,
+    status: subscription.status, starts_at: subscription.starts_at,
+    ends_at: subscription.current_period_end,
+    cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+    last_payment_at: subscription.last_payment_at
+  } : { active: false, type: null, plan_key: null, starts_at: null, ends_at: null, status: "inactive" };
 }
 function membershipRequired() {
   return json({
-    error: "This is a premium feature. A verified USD $5 lifetime membership is required. Payment activation is not available yet.",
+    error: "This is a Premium feature. Choose an active monthly or annual subscription to unlock it.",
     code: "PREMIUM_MEMBERSHIP_REQUIRED",
-    price: { amount_minor: 500, currency: "USD", term: "lifetime" }
+    plans: [
+      { plan_key: "monthly", KES: 250, USD: 2 },
+      { plan_key: "annual", KES: 2000, USD: 15 }
+    ]
   }, 402);
 }
 
@@ -106,7 +120,9 @@ export async function handleStudent(request, env, url) {
   }
 
   if (url.pathname === "/api/student/membership" && request.method === "GET") {
-    return json({ membership: await lifetimeMembership(env.DB, user.id),
+    return json({ membership: await membershipStatus(env.DB, user.id),
+      plans: [{ plan_key: "monthly", KES: 250, USD: 2 }, { plan_key: "annual", KES: 2000, USD: 15 }],
+      payment_mode: env.PAYMENT_MODE === "test" ? "test" : "disabled",
       premium_features: ["saved_scholarships", "application_tracker", "deadline_watch", "private_application_notes", "personalised_recommendations"] });
   }
 
@@ -114,7 +130,7 @@ export async function handleStudent(request, env, url) {
     url.pathname === "/api/student/saved" || url.pathname.startsWith("/api/student/saved/") ||
     url.pathname === "/api/student/applications" || url.pathname.startsWith("/api/student/applications/");
   if (premiumRoute) {
-    const membership = await lifetimeMembership(env.DB, user.id);
+    const membership = await membershipStatus(env.DB, user.id);
     if (!membership.active) return membershipRequired();
   }
 

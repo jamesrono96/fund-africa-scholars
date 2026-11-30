@@ -292,8 +292,9 @@ test("free student can browse and manage profile but premium workspace stays loc
   });
 
   await page.goto("/dashboard.html");
-  await expect(page.locator("#membership-panel")).toContainText("Unlock all five premium student tools");
-  await expect(page.locator("#membership-panel")).toContainText("one-time USD $5 lifetime membership");
+  await expect(page.locator("#membership-panel")).toContainText("Choose your Premium membership");
+  await expect(page.locator("#membership-panel")).toContainText("Monthly: KSh 250 / $2");
+  await expect(page.locator("#membership-panel")).toContainText("Annual: KSh 2,000 / $15");
   await expect(page.locator("#profile-email")).toHaveValue("free@example.test");
   await expect(page.locator("#saved-tab")).toBeDisabled();
   await expect(page.locator("#apps-tab")).toBeDisabled();

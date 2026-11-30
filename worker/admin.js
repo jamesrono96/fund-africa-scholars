@@ -1,4 +1,5 @@
 import { readJsonLimited } from "./request.js";
+import { cancelProviderSubscription } from "./billing.js";
 const SESSION_COOKIE = "fas_session";
 const LEVELS = new Set(["Undergraduate", "Masters", "PhD", "Postdoctoral", "Diploma", "Certificate"]);
 const FUNDING = new Set(["fully_funded", "partially_funded", "tuition_only", "stipend", "unspecified"]);
@@ -31,7 +32,9 @@ async function adminUser(request, db) {
   return row && row.role === "admin" && row.email_verified_at ? row : null;
 }
 function originAllowed(request, env) {
-  return Boolean(env.APP_ORIGIN && request.headers.get("Origin") === env.APP_ORIGIN);
+  const origin = request.headers.get("Origin");
+  const configured = env.APP_ORIGINS || env.APP_ORIGIN || "";
+  return Boolean(origin && configured.split(",").map(value => value.trim()).includes(origin));
 }
 async function bodyJson(request) {
   return readJsonLimited(request, 8192);
@@ -95,15 +98,62 @@ function validate(input, partial = false) {
   }
   return { value: output };
 }
-async function audit(db, adminId, action, id, fields = []) {
-  await db.prepare("INSERT INTO audit_logs (id, actor_user_id, action, target_type, target_id, details_json) VALUES (?, ?, ?, 'scholarship', ?, ?)")
-    .bind(crypto.randomUUID(), adminId, action, id, JSON.stringify({ changed_fields: fields })).run();
+async function audit(db, adminId, action, id, fields = [], targetType = "scholarship") {
+  await db.prepare("INSERT INTO audit_logs (id, actor_user_id, action, target_type, target_id, details_json) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), adminId, action, targetType, id, JSON.stringify({ changed_fields: fields })).run();
 }
 export async function handleAdmin(request, env, url) {
   const isMutation = request.method === "POST" || request.method === "PATCH" || request.method === "DELETE";
   if (isMutation && !originAllowed(request, env)) return json({ error: "Request origin is not allowed." }, 403);
   const admin = await adminUser(request, env.DB);
   if (!admin) return json({ error: "Administrator access required." }, 403);
+
+  const cancelSubscriptionMatch = url.pathname.match(/^\/api\/admin\/subscriptions\/([0-9a-f-]{36})\/cancel$/i);
+  if (cancelSubscriptionMatch && request.method === "POST") {
+    const subscription = await env.DB.prepare(`
+      SELECT s.*, u.email FROM subscriptions s
+      JOIN users u ON u.id = s.user_id WHERE s.id = ? LIMIT 1
+    `).bind(cancelSubscriptionMatch[1]).first();
+    if (!subscription) return json({ error: "Subscription not found." }, 404);
+    if (!subscription.provider_subscription_code) return json({ error: "Provider subscription reference is unavailable." }, 409);
+    if (subscription.status === "non_renewing" || subscription.cancel_at_period_end) {
+      return json({ message: "Subscription is already set not to renew." });
+    }
+    try {
+      await cancelProviderSubscription(env, subscription);
+      await env.DB.prepare(`
+        UPDATE subscriptions SET status = 'non_renewing', cancel_at_period_end = 1,
+          updated_at = CURRENT_TIMESTAMP WHERE id = ?
+      `).bind(subscription.id).run();
+      await audit(env.DB, admin.id, "subscription.renewal_cancelled", subscription.id, ["status", "cancel_at_period_end"], "subscription");
+      return json({ message: "Future renewals cancelled. Premium access remains active through the paid period." });
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Unable to cancel subscription." }, 502);
+    }
+  }
+
+  if (url.pathname === "/api/admin/subscriptions" && request.method === "GET") {
+    const limitValue = Number(url.searchParams.get("limit") || 25);
+    const offsetValue = Number(url.searchParams.get("offset") || 0);
+    if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 ||
+        !Number.isInteger(offsetValue) || offsetValue < 0 || offsetValue > 100000) {
+      return json({ error: "Use a limit from 1 to 100 and a non-negative offset." }, 400);
+    }
+    const result = await env.DB.prepare(`
+      SELECT s.id, s.user_id, u.full_name, u.email, s.plan_key, s.currency,
+             s.amount_minor, s.status, s.starts_at, s.current_period_end,
+             s.cancel_at_period_end, s.last_payment_at, s.created_at, s.updated_at,
+             CASE WHEN s.provider_subscription_code IS NOT NULL AND s.status IN ('active', 'attention') AND s.cancel_at_period_end = 0 THEN 1 ELSE 0 END AS can_cancel,
+             (SELECT COUNT(*) FROM subscription_payments sp WHERE sp.subscription_id = s.id AND sp.status = 'succeeded') AS successful_payments
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      ORDER BY s.updated_at DESC LIMIT ? OFFSET ?
+    `).bind(limitValue + 1, offsetValue).all();
+    const rows = result.results || [];
+    const hasMore = rows.length > limitValue;
+    return json({ subscriptions: hasMore ? rows.slice(0, limitValue) : rows,
+      count: Math.min(rows.length, limitValue), limit: limitValue, offset: offsetValue, has_more: hasMore });
+  }
 
   if (url.pathname === "/api/admin/users" && request.method === "GET") {
     const limitRaw = url.searchParams.get("limit");
@@ -117,9 +167,13 @@ export async function handleAdmin(request, env, url) {
     const result = await env.DB.prepare(`
       SELECT u.id, u.email, u.full_name, u.country_of_residence, u.role,
              u.email_verified_at, u.created_at,
-             m.status AS membership_status, m.membership_type, m.starts_at AS membership_starts_at
-      FROM users u
-      LEFT JOIN memberships m ON m.user_id = u.id
+             COALESCE(s.status, m.status) AS membership_status,
+              COALESCE(s.plan_key, m.membership_type) AS membership_type,
+              COALESCE(s.starts_at, m.starts_at) AS membership_starts_at,
+              s.current_period_end AS membership_ends_at
+       FROM users u
+       LEFT JOIN memberships m ON m.user_id = u.id
+       LEFT JOIN subscriptions s ON s.user_id = u.id
       ORDER BY u.created_at DESC LIMIT ? OFFSET ?
     `).bind(limitValue + 1, offsetValue).all();
     const rows = result.results || [];

@@ -14,29 +14,36 @@ The platform can continue to be developed in GitHub. The owner has approved the 
 - Authorize the required provider account and secret configuration outside GitHub.
 - Email verification and password reset must be completed and tested before real student accounts are accepted.
 
-## 3. Approved membership model
+## 3. Owner-approved recurring membership model (2026-11-30)
+
 **Owner-approved commercial policy:**
-- Price: **USD $5**, paid once.
-- Term: **lifetime membership**, not a recurring subscription.
-- Public access: everyone can browse, search and view scholarship details and official application links for free.
-- A paid lifetime member receives **all five premium features for life**:
+- Free access remains available for browsing public scholarship previews.
+- Premium monthly subscription: **KES 250 or USD $2**, billed monthly.
+- Premium annual subscription: **KES 2,000 or USD $15**, billed annually.
+- **No free trial.**
+- The same five premium features are included in both plans:
   1. Save/bookmark scholarships.
   2. Maintain an application tracker.
-  3. Use deadline watch and reminders.
+  3. Use deadline watch and in-dashboard reminders.
   4. Keep private application notes.
   5. Receive enhanced personalised recommendations.
-- The five features are included together; there are no separate premium tiers in this approved model.
-- **Payments remain disabled** until the owner gives separate, explicit approval to begin payment integration and another explicit approval to activate live payments.
+- Subscription access is granted only after authoritative server-side verification of the provider payment.
+- Card-based recurring billing is the initial automated renewal method. Paystack's subscription feature supports cards (and Direct Debit in Nigeria), not M-Pesa recurring debits; an M-Pesa renewal must be a separately initiated payment and is not part of this first implementation.
+- Failed renewals must not erase payment history. Keep access only through the verified paid-through date; a short grace period must not be granted unless the owner separately approves it.
+- Cancellation/non-renewal must preserve access through the already-paid period, subject to provider event confirmation and applicable law.
+- **Development integration is authorised in test mode only.** The test integration must reject live API keys and must not accept or process real money.
+- **Live payments, production credentials, production deployment and changes to the live website remain disabled** until the owner gives separate, explicit approval.
 
-The lifetime entitlement must be recorded server-side against the member's account after payment is independently verified by the selected provider. A browser redirect or client-side flag must never grant membership. Membership must not expire after three months; it is lifetime once validly granted.
+The initial development checkout uses Paystack test plans for KES monthly (KES 250), KES annual (KES 2,000), USD monthly ($2) and USD annual ($15). Test plan codes and a Paystack test secret must be configured only in the development environment. Do not commit API secrets or plan credentials to GitHub.
 
 Before accepting money, the owner must also:
-- Select a provider that supports intended African countries and payment methods, including intended mobile-money/card options.
-- **Owner-confirmed policy:** no voluntary refunds. Mandatory statutory consumer rights and payment-provider/card-network remedies remain unaffected. See [membership terms draft](MEMBERSHIP_TERMS_DRAFT.md); obtain jurisdiction-specific legal review before checkout. The draft is in [MEMBERSHIP_TERMS_DRAFT.md](MEMBERSHIP_TERMS_DRAFT.md) and requires local legal review.
-- Confirm settlement/currency display, failed/pending payments, disputes and customer-support rules.
-- Approve provider-specific checkout, signed webhook verification, idempotency, audit logging and membership activation tests.
+- Complete Jaro Tech business registration and Paystack merchant verification.
+- Confirm bank settlement and multi-currency settlement arrangements with Paystack and the bank.
+- Obtain jurisdiction-specific legal review of subscription renewal, cancellation, refunds, no-voluntary-refund policy, privacy notice and mandatory consumer rights.
+- Confirm customer support contact details and billing reminders.
+- Approve live payment activation separately after test results are reviewed.
 
-No payment provider or checkout should be connected, configured or activated without that separate approval.
+The earlier USD $5 lifetime proposal is superseded for new memberships by this recurring model. Any already-valid lifetime entitlement must remain honoured; do not silently convert it to a time-limited subscription.
 
 ## 4. Owner administrator identity
 - Confirm the exact email address of the owner account already registered in the private development database.
@@ -59,4 +66,4 @@ No payment provider or checkout should be connected, configured or activated wit
 - AI suggestions remain unverified; human approval is mandatory.
 
 ## Final approval boundary
-Production deployment, live payments, real student data collection and production secrets remain disabled until the owner explicitly approves the relevant decisions and the release gate is satisfied. Approval of the USD $5 lifetime membership policy is not permission to activate payments. Never send passwords, API tokens or payment credentials in chat or commit them to GitHub.
+Production deployment, live payments, real student data collection and production secrets remain disabled until the owner explicitly approves the relevant decisions and the release gate is satisfied. Approval of the recurring subscription pricing and test-mode integration is not permission to activate live payments or deploy. Never send passwords, API tokens or payment credentials in chat or commit them to GitHub.

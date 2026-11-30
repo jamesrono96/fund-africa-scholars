@@ -13,8 +13,12 @@ database_id = "508c3318-27e2-4985-8947-1a84219897a2"
 [vars]
 APP_ENV = "development"
 APP_ORIGINS = "https://fundafricascholars.com,https://www.fundafricascholars.com,https://jamesrono96.github.io"
+PAYMENT_MODE = "test"
+PAYMENTS_ENABLED = "true"
 
-# No payment provider credentials or production settings belong in this file.
+# Only sk_test_* is accepted by worker/billing.js. Never add a live key here.
+# Add PAYSTACK_SECRET_KEY as a development Worker secret, and the four test plan codes
+# as development variables after creating matching plans in the Paystack test dashboard.
 
 [triggers]
 # Daily source checks run only for active sources registered by an administrator.
