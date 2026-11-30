@@ -218,7 +218,7 @@ async function authRegister(request, env) {
     return json({ error: "Please select a valid country of residence." }, 400);
   }
   const dialCode = COUNTRY_DIAL_CODES.get(country_of_residence);
-  if (typeof phone_number !== "string" || !/^\\+[1-9][0-9]{6,14}$/.test(phone_number) || !phone_number.startsWith("+" + dialCode)) {
+  if (typeof phone_number !== "string" || !/^\+[1-9][0-9]{6,14}$/.test(phone_number) || !phone_number.startsWith("+" + dialCode)) {
     return json({ error: "Enter a valid phone number with the calling code for your selected country." }, 400);
   }
 
