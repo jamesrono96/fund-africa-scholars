@@ -48,6 +48,17 @@ test("billing webhook is locked when test-mode configuration is absent", async (
   assert.match((await response.json()).error, /Test webhook is not configured/);
 });
 
+test("billing webhook rejects live credentials even when the mode says test", async () => {
+  const response = await worker.fetch(request("/api/billing/webhook", { method: "POST", body: "{}" }), {
+    DB: new MockD1(),
+    PAYMENT_MODE: "test",
+    PAYMENTS_ENABLED: "true",
+    PAYSTACK_SECRET_KEY: "sk_live_must_never_be_used"
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /Test webhook is not configured/);
+});
+
 test("billing checkout requires an authenticated student even with a test key", async () => {
   const response = await worker.fetch(request("/api/billing/checkout", {
     method: "POST",
