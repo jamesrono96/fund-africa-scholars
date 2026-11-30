@@ -139,6 +139,11 @@ async function cancelSubscription(request, env) {
       UPDATE subscriptions SET status = 'non_renewing', cancel_at_period_end = 1,
         updated_at = CURRENT_TIMESTAMP WHERE id = ?
     `).bind(subscription.id).run();
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO subscription_events (id, event_key, event_type, payload_summary_json)
+      VALUES (?, ?, 'customer.subscription_cancelled', ?)
+    `).bind(crypto.randomUUID(), "customer_cancel:" + subscription.id + ":" + Date.now(),
+      JSON.stringify({ subscription_id: subscription.id, user_id: user.id })).run();
     return json({ message: "Automatic renewal has been cancelled. Premium access remains available through the paid period.", cancel_at_period_end: true });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Unable to cancel subscription." }, 502);
