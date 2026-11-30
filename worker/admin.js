@@ -96,9 +96,9 @@ function validate(input, partial = false) {
   }
   return { value: output };
 }
-async function audit(db, adminId, action, id, fields = []) {
-  await db.prepare("INSERT INTO audit_logs (id, actor_user_id, action, target_type, target_id, details_json) VALUES (?, ?, ?, 'scholarship', ?, ?)")
-    .bind(crypto.randomUUID(), adminId, action, id, JSON.stringify({ changed_fields: fields })).run();
+async function audit(db, adminId, action, id, fields = [], targetType = "scholarship") {
+  await db.prepare("INSERT INTO audit_logs (id, actor_user_id, action, target_type, target_id, details_json) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), adminId, action, targetType, id, JSON.stringify({ changed_fields: fields })).run();
 }
 export async function handleAdmin(request, env, url) {
   const isMutation = request.method === "POST" || request.method === "PATCH" || request.method === "DELETE";
@@ -123,6 +123,7 @@ export async function handleAdmin(request, env, url) {
         UPDATE subscriptions SET status = 'non_renewing', cancel_at_period_end = 1,
           updated_at = CURRENT_TIMESTAMP WHERE id = ?
       `).bind(subscription.id).run();
+      await audit(env.DB, admin.id, "subscription.renewal_cancelled", subscription.id, ["status", "cancel_at_period_end"], "subscription");
       return json({ message: "Future renewals cancelled. Premium access remains active through the paid period." });
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Unable to cancel subscription." }, 502);
