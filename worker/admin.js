@@ -140,6 +140,7 @@ export async function handleAdmin(request, env, url) {
       SELECT s.id, s.user_id, u.full_name, u.email, s.plan_key, s.currency,
              s.amount_minor, s.status, s.starts_at, s.current_period_end,
              s.cancel_at_period_end, s.last_payment_at, s.created_at, s.updated_at,
+             CASE WHEN s.provider_subscription_code IS NOT NULL AND s.status IN ('active', 'attention') AND s.cancel_at_period_end = 0 THEN 1 ELSE 0 END AS can_cancel,
              (SELECT COUNT(*) FROM subscription_payments sp WHERE sp.subscription_id = s.id AND sp.status = 'succeeded') AS successful_payments
       FROM subscriptions s
       JOIN users u ON u.id = s.user_id
@@ -163,9 +164,13 @@ export async function handleAdmin(request, env, url) {
     const result = await env.DB.prepare(`
       SELECT u.id, u.email, u.full_name, u.country_of_residence, u.role,
              u.email_verified_at, u.created_at,
-             m.status AS membership_status, m.membership_type, m.starts_at AS membership_starts_at
-      FROM users u
-      LEFT JOIN memberships m ON m.user_id = u.id
+             COALESCE(s.status, m.status) AS membership_status,
+              COALESCE(s.plan_key, m.membership_type) AS membership_type,
+              COALESCE(s.starts_at, m.starts_at) AS membership_starts_at,
+              s.current_period_end AS membership_ends_at
+       FROM users u
+       LEFT JOIN memberships m ON m.user_id = u.id
+       LEFT JOIN subscriptions s ON s.user_id = u.id
       ORDER BY u.created_at DESC LIMIT ? OFFSET ?
     `).bind(limitValue + 1, offsetValue).all();
     const rows = result.results || [];
