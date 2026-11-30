@@ -179,11 +179,14 @@ async function handleWebhook(request, env) {
 
   if (eventType === "charge.success") {
     if (!reference) return json({ error: "Missing transaction reference." }, 400);
+    const priorPayment = await env.DB.prepare(
+      "SELECT id FROM subscription_payments WHERE provider_reference = ? LIMIT 1"
+    ).bind(reference).first();
+    if (priorPayment) return json({ received: true, duplicate: true });
+
     const intent = await env.DB.prepare(
       "SELECT * FROM payment_intents WHERE provider_reference = ? LIMIT 1"
     ).bind(reference).first();
-    if (!intent) return json({ error: "Unknown payment reference." }, 404);
-    if (intent.status === "succeeded") return json({ received: true, duplicate: true });
 
     const verified = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference), {
       headers: { authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` }
@@ -191,54 +194,92 @@ async function handleWebhook(request, env) {
     const verification = await verified.json().catch(() => ({}));
     const transaction = verification.data;
     if (!verified.ok || verification.status !== true || transaction?.status !== "success" ||
-        Number(transaction.amount) !== intent.amount_minor || transaction.currency !== intent.currency ||
-        transaction.reference !== intent.provider_reference) {
-      return json({ error: "The provider transaction did not match the expected test payment." }, 409);
+        transaction.reference !== reference) {
+      return json({ error: "The provider transaction could not be verified." }, 409);
     }
 
     const now = new Date();
-    const existing = await env.DB.prepare(
-      "SELECT * FROM subscriptions WHERE user_id = ? LIMIT 1"
-    ).bind(intent.user_id).first();
-    const existingEnd = existing && new Date(existing.current_period_end) > now
-      ? existing.current_period_end : now.toISOString();
-    const periodEnd = addBillingPeriod(existingEnd, intent.plan_key);
-    const subscriptionId = existing?.id || crypto.randomUUID();
-    const providerSubscriptionCode = data.subscription?.subscription_code || data.subscription_code || existing?.provider_subscription_code || null;
-    const customerCode = data.customer?.customer_code || existing?.provider_customer_code || null;
+    if (intent) {
+      if (intent.status === "succeeded") return json({ received: true, duplicate: true });
+      if (Number(transaction.amount) !== intent.amount_minor || transaction.currency !== intent.currency) {
+        return json({ error: "The provider transaction did not match the expected test payment." }, 409);
+      }
+      const existing = await env.DB.prepare(
+        "SELECT * FROM subscriptions WHERE user_id = ? LIMIT 1"
+      ).bind(intent.user_id).first();
+      const existingEnd = existing && new Date(existing.current_period_end) > now
+        ? existing.current_period_end : now.toISOString();
+      const periodEnd = addBillingPeriod(existingEnd, intent.plan_key);
+      const subscriptionId = existing?.id || crypto.randomUUID();
+      let providerSubscriptionCode = data.subscription?.subscription_code || data.subscription_code || existing?.provider_subscription_code || null;
+      if (!providerSubscriptionCode) {
+        const pendingEvent = await env.DB.prepare(`
+          SELECT payload_summary_json FROM subscription_events
+          WHERE event_type = 'subscription.create'
+            AND json_extract(payload_summary_json, '$.customer_email') = ?
+          ORDER BY created_at DESC LIMIT 1
+        `).bind((await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(intent.user_id).first())?.email || "").first();
+        if (pendingEvent) {
+          try { providerSubscriptionCode = JSON.parse(pendingEvent.payload_summary_json).subscription_code || null; } catch {}
+        }
+      }
+      const customerCode = data.customer?.customer_code || existing?.provider_customer_code || null;
 
-    await env.DB.prepare(`
-      UPDATE payment_intents SET status = 'succeeded', verified_at = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND status = 'pending'
-    `).bind(now.toISOString(), intent.id).run();
+      await env.DB.prepare(`
+        UPDATE payment_intents SET status = 'succeeded', verified_at = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND status = 'pending'
+      `).bind(now.toISOString(), intent.id).run();
 
-    await env.DB.prepare(`
-      INSERT INTO subscriptions
-        (id, user_id, plan_key, currency, amount_minor, provider_subscription_code,
-         provider_customer_code, status, starts_at, current_period_end, cancel_at_period_end, last_payment_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 0, ?)
-      ON CONFLICT(user_id) DO UPDATE SET
-        plan_key = excluded.plan_key,
-        currency = excluded.currency,
-        amount_minor = excluded.amount_minor,
-        provider_subscription_code = COALESCE(excluded.provider_subscription_code, subscriptions.provider_subscription_code),
-        provider_customer_code = COALESCE(excluded.provider_customer_code, subscriptions.provider_customer_code),
-        status = 'active',
-        current_period_end = excluded.current_period_end,
-        cancel_at_period_end = 0,
-        last_payment_at = excluded.last_payment_at,
-        updated_at = CURRENT_TIMESTAMP
-    `).bind(subscriptionId, intent.user_id, intent.plan_key, intent.currency, intent.amount_minor,
-      providerSubscriptionCode, customerCode, existing?.starts_at || now.toISOString(), periodEnd, now.toISOString()).run();
+      await env.DB.prepare(`
+        INSERT INTO subscriptions
+          (id, user_id, plan_key, currency, amount_minor, provider_subscription_code,
+           provider_customer_code, status, starts_at, current_period_end, cancel_at_period_end, last_payment_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 0, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          plan_key = excluded.plan_key, currency = excluded.currency, amount_minor = excluded.amount_minor,
+          provider_subscription_code = COALESCE(excluded.provider_subscription_code, subscriptions.provider_subscription_code),
+          provider_customer_code = COALESCE(excluded.provider_customer_code, subscriptions.provider_customer_code),
+          status = 'active', current_period_end = excluded.current_period_end,
+          cancel_at_period_end = 0, last_payment_at = excluded.last_payment_at, updated_at = CURRENT_TIMESTAMP
+      `).bind(subscriptionId, intent.user_id, intent.plan_key, intent.currency, intent.amount_minor,
+        providerSubscriptionCode, customerCode, existing?.starts_at || now.toISOString(), periodEnd, now.toISOString()).run();
 
-    const active = await env.DB.prepare("SELECT id FROM subscriptions WHERE user_id = ? LIMIT 1")
-      .bind(intent.user_id).first();
-    await env.DB.prepare(`
-      INSERT OR IGNORE INTO subscription_payments
-        (id, user_id, subscription_id, payment_intent_id, provider_reference, amount_minor, currency, status, paid_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'succeeded', ?)
-    `).bind(crypto.randomUUID(), intent.user_id, active?.id || subscriptionId, intent.id,
-      reference, intent.amount_minor, intent.currency, now.toISOString()).run();
+      const active = await env.DB.prepare("SELECT id FROM subscriptions WHERE user_id = ? LIMIT 1")
+        .bind(intent.user_id).first();
+      await env.DB.prepare(`
+        INSERT OR IGNORE INTO subscription_payments
+          (id, user_id, subscription_id, payment_intent_id, provider_reference, amount_minor, currency, status, paid_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'succeeded', ?)
+      `).bind(crypto.randomUUID(), intent.user_id, active?.id || subscriptionId, intent.id,
+        reference, intent.amount_minor, intent.currency, now.toISOString()).run();
+    } else {
+      const email = transaction.customer?.email || data.customer?.email;
+      const code = data.subscription?.subscription_code || data.subscription_code || null;
+      const subscription = await env.DB.prepare(`
+        SELECT s.* FROM subscriptions s
+        JOIN users u ON u.id = s.user_id
+        WHERE (? IS NOT NULL AND s.provider_subscription_code = ?)
+           OR (? IS NOT NULL AND u.email = ? COLLATE NOCASE)
+        ORDER BY s.updated_at DESC LIMIT 1
+      `).bind(code, code, email || null, email || null).first();
+      if (!subscription) return json({ error: "No matching subscription was found for this renewal." }, 404);
+      if (Number(transaction.amount) !== subscription.amount_minor || transaction.currency !== subscription.currency) {
+        return json({ error: "The renewal amount or currency did not match the active plan." }, 409);
+      }
+      const base = new Date(subscription.current_period_end) > now ? subscription.current_period_end : now.toISOString();
+      const periodEnd = addBillingPeriod(base, subscription.plan_key);
+      await env.DB.prepare(`
+        UPDATE subscriptions SET status = 'active', current_period_end = ?,
+          last_payment_at = ?, cancel_at_period_end = 0, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(periodEnd, now.toISOString(), subscription.id).run();
+      await env.DB.prepare(`
+        INSERT OR IGNORE INTO subscription_payments
+          (id, user_id, subscription_id, payment_intent_id, provider_reference, amount_minor, currency, status, paid_at)
+        VALUES (?, ?, ?, NULL, ?, ?, ?, 'succeeded', ?)
+      `).bind(crypto.randomUUID(), subscription.user_id, subscription.id,
+        reference, subscription.amount_minor, subscription.currency, now.toISOString()).run();
+    }
   } else if (eventType === "subscription.create" || eventType === "subscription.not_renew" ||
              eventType === "subscription.disable" || eventType === "invoice.payment_failed") {
     const email = data.customer?.email || data.customer_email;
@@ -282,7 +323,7 @@ async function handleWebhook(request, env) {
     INSERT OR IGNORE INTO subscription_events (id, event_key, event_type, provider_reference, payload_summary_json)
     VALUES (?, ?, ?, ?, ?)
   `).bind(crypto.randomUUID(), eventKey, eventType || "unknown", reference,
-    JSON.stringify({ reference, status: data.status || null, subscription_code: data.subscription_code || data.subscription?.subscription_code || null })).run();
+    JSON.stringify({ reference, status: data.status || null, customer_email: data.customer?.email || data.customer_email || null, subscription_code: data.subscription_code || data.subscription?.subscription_code || null })).run();
   return json({ received: true });
 }
 
