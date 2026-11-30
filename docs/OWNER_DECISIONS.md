@@ -66,4 +66,4 @@ The earlier USD $5 lifetime proposal is superseded for new memberships by this r
 - AI suggestions remain unverified; human approval is mandatory.
 
 ## Final approval boundary
-Production deployment, live payments, real student data collection and production secrets remain disabled until the owner explicitly approves the relevant decisions and the release gate is satisfied. Approval of the USD $5 lifetime membership policy is not permission to activate payments. Never send passwords, API tokens or payment credentials in chat or commit them to GitHub.
+Production deployment, live payments, real student data collection and production secrets remain disabled until the owner explicitly approves the relevant decisions and the release gate is satisfied. Approval of the recurring subscription pricing and test-mode integration is not permission to activate live payments or deploy. Never send passwords, API tokens or payment credentials in chat or commit them to GitHub.
