@@ -45,6 +45,7 @@ try {
       full_name: "FAS Automated Smoke Test",
       email,
       country_of_residence: "Kenya",
+      phone_number: "+254700000001",
       password
     })
   });
