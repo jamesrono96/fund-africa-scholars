@@ -227,8 +227,6 @@ async function handleWebhook(request, env) {
       ).bind(intent.user_id).first();
       const existingEnd = existing && new Date(existing.current_period_end) > now
         ? existing.current_period_end : now.toISOString();
-      const periodEnd = providerNextPaymentDate && Number.isFinite(Date.parse(providerNextPaymentDate))
-        ? new Date(providerNextPaymentDate).toISOString() : addBillingPeriod(existingEnd, intent.plan_key);
       const subscriptionId = existing?.id || crypto.randomUUID();
       let providerSubscriptionCode = data.subscription?.subscription_code || data.subscription_code || existing?.provider_subscription_code || null;
       let providerNextPaymentDate = data.subscription?.next_payment_date || data.next_payment_date || null;
@@ -247,6 +245,8 @@ async function handleWebhook(request, env) {
           } catch {}
         }
       }
+      const periodEnd = providerNextPaymentDate && Number.isFinite(Date.parse(providerNextPaymentDate))
+        ? new Date(providerNextPaymentDate).toISOString() : addBillingPeriod(existingEnd, intent.plan_key);
       const customerCode = data.customer?.customer_code || existing?.provider_customer_code || null;
 
       await env.DB.prepare(`
