@@ -35,7 +35,7 @@ function renderSubscriptions(data){
   }else action.textContent="—";
   tr.append(action);body.append(tr);
  }
- if(!body.children.length){const tr=document.createElement("tr"),td=cell("No subscriptions found.");td.colSpan=6;tr.append(td);body.append(tr);}
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No subscriptions found.");td.colSpan=7;tr.append(td);body.append(tr);}
  $("subscriptions-previous").disabled=subscriptionsOffset===0;
  $("subscriptions-next").disabled=!data.has_more;
  msg("subscriptions-message",(data.count||0)+" subscription(s) shown · offset "+subscriptionsOffset+".");
