@@ -88,6 +88,7 @@ test("student can register and sign out in the account interface", async ({ page
       full_name: "New Student",
       email: "newstudent@example.test",
       country_of_residence: "Somalia",
+      phone_number: "+252612345678",
       password: "A-Secure-Test-Password-123"
     });
     await route.fulfill({
@@ -103,7 +104,9 @@ test("student can register and sign out in the account interface", async ({ page
   await page.getByRole("tab", { name: "Create account" }).click();
   await page.locator("#full-name").fill("New Student");
   await page.locator("#register-email").fill("newstudent@example.test");
-  await page.locator("#country").fill("Somalia");
+  await page.locator("#country").selectOption({ label: "Somalia" });
+  await expect(page.locator("#phone-prefix")).toHaveValue("+252");
+  await page.locator("#register-phone").fill("612345678");
   await page.locator("#register-password").fill("A-Secure-Test-Password-123");
   await page.locator("#register-form button[type=submit]").click();
 
