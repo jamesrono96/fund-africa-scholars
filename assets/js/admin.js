@@ -14,7 +14,7 @@ function renderUsers(data){
   tr.append(cell((u.full_name||"Unnamed student")+" · "+u.email),cell(u.country_of_residence),cell(u.role),cell(u.email_verified_at?"Verified":"Not verified"),cell(u.membership_status?(u.membership_type+" · "+u.membership_status):"No membership"),cell(u.created_at));
   body.append(tr);
  }
- if(!body.children.length){const tr=document.createElement("tr"),td=cell("No student accounts found.");td.colSpan=7;tr.append(td);body.append(tr);}
+ if(!body.children.length){const tr=document.createElement("tr"),td=cell("No student accounts found.");td.colSpan=6;tr.append(td);body.append(tr);}
  $("users-previous").disabled=usersOffset===0;$("users-next").disabled=!data.has_more;
  msg("users-message",(data.count||0)+" account(s) shown · offset "+usersOffset+".");
 }
