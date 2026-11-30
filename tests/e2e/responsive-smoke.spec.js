@@ -73,7 +73,7 @@ test.describe("responsive page smoke checks", () => {
     await page.goto("/account.html?mode=register", { waitUntil: "domcontentloaded" });
     const country = page.locator("#country");
     await expect(country).toHaveAttribute("required", "");
-    await expect(country.locator("option")).toHaveCount(123);
+    await expect(country.locator("option")).toHaveCount(124);
     await country.selectOption({ label: "Kenya" });
     await expect(page.locator("#phone-prefix")).toHaveValue("+254");
     await expect(page.locator("#register-phone")).toBeRequired();
