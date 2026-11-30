@@ -301,7 +301,9 @@ async function handleWebhook(request, env) {
         return json({ error: "The renewal amount or currency did not match the active plan." }, 409);
       }
       const base = new Date(subscription.current_period_end) > now ? subscription.current_period_end : now.toISOString();
-      const periodEnd = addBillingPeriod(base, subscription.plan_key);
+      const providerNextPaymentDate = data.subscription?.next_payment_date || data.next_payment_date || null;
+      const periodEnd = providerNextPaymentDate && Number.isFinite(Date.parse(providerNextPaymentDate))
+        ? new Date(providerNextPaymentDate).toISOString() : addBillingPeriod(base, subscription.plan_key);
       await env.DB.prepare(`
         UPDATE subscriptions SET status = 'active', current_period_end = ?,
           last_payment_at = ?, cancel_at_period_end = 0, updated_at = CURRENT_TIMESTAMP
@@ -344,7 +346,7 @@ async function handleWebhook(request, env) {
             WHERE user_id = ?
           `).bind(user.id).run();
         }
-        if (nextPayment) {
+        if (nextPayment && eventType === "subscription.create") {
           await env.DB.prepare("UPDATE subscriptions SET current_period_end = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?")
             .bind(nextPayment, user.id).run();
         }
