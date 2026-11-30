@@ -1,6 +1,7 @@
 import { readJsonLimited } from "./request.js";
 import { handleAdmin } from "./admin.js";
 import { handleStudent } from "./student.js";
+import { handleBilling } from "./billing.js";
 import { handleDiscovery, runScheduledDiscovery } from "./discovery.js";
 import { COUNTRY_DIAL_CODES } from "./countries.js";
 
@@ -133,10 +134,21 @@ async function createSession(db, userId) {
   return token;
 }
 
-async function hasLifetimeMembership(request, db) {
+async function hasPremiumMembership(request, db) {
   const user = await currentUser(request, db);
   if (!user || !user.email_verified_at || user.role !== "student") return false;
-  const membership = await db.prepare("SELECT m.id FROM memberships m JOIN payments p ON p.id = m.payment_id AND p.user_id = m.user_id WHERE m.user_id = ? AND m.membership_type = 'lifetime' AND m.status = 'active' AND m.ends_at IS NULL AND p.status = 'succeeded' AND p.verified_at IS NOT NULL AND p.amount_minor = 500 AND p.currency = 'USD' LIMIT 1").bind(user.id).first();
+  const membership = await db.prepare(`
+    SELECT 1 FROM memberships m
+    JOIN payments p ON p.id = m.payment_id AND p.user_id = m.user_id
+    WHERE m.user_id = ? AND m.membership_type = 'lifetime' AND m.status = 'active'
+      AND m.ends_at IS NULL AND p.status = 'succeeded' AND p.verified_at IS NOT NULL
+      AND p.amount_minor = 500 AND p.currency = 'USD'
+    UNION ALL
+    SELECT 1 FROM subscriptions
+    WHERE user_id = ? AND status IN ('active', 'non_renewing', 'attention')
+      AND current_period_end > ?
+    LIMIT 1
+  `).bind(user.id, user.id, new Date().toISOString()).first();
   return Boolean(membership);
 }
 
@@ -500,6 +512,10 @@ export default {
         return user ? json({ user: publicUser(user) }, 200, cors) : json({ error: "Not signed in." }, 401, cors);
       }
 
+      if (url.pathname.startsWith("/api/billing/")) {
+        return withCors(await handleBilling(request, env, url), cors);
+      }
+
       if (url.pathname.startsWith("/api/student/")) {
         const response = await handleStudent(request, env, url);
         return withCors(response, cors);
@@ -516,8 +532,8 @@ export default {
       }
 
       if (url.pathname.startsWith("/api/scholarships/") && request.method === "GET") {
-        if (!(await hasLifetimeMembership(request, env.DB))) {
-          return json({ error: "Join as a verified lifetime member to reveal the school, scholarship title and full opportunity details.", code: "PREMIUM_MEMBERSHIP_REQUIRED", price: { amount_minor: 500, currency: "USD", term: "lifetime" } }, 402, cors);
+        if (!(await hasPremiumMembership(request, env.DB))) {
+          return json({ error: "Choose an active Premium subscription to reveal the school, scholarship title and full opportunity details.", code: "PREMIUM_MEMBERSHIP_REQUIRED", plans: [{ plan_key: "monthly", KES: 250, USD: 2 }, { plan_key: "annual", KES: 2000, USD: 15 }] }, 402, cors);
         }
         const scholarshipId = decodeURIComponent(url.pathname.slice("/api/scholarships/".length));
         if (!scholarshipId || scholarshipId.length > 80) return json({ error: "Invalid scholarship id." }, 400, cors);
@@ -582,7 +598,7 @@ export default {
         if (filters.deadline === "closing_30") query += " AND application_deadline BETWEEN date('now') AND date('now', '+30 days')";
         if (filters.deadline === "expired") query += " AND application_deadline < date('now')";
         if (filters.deadline === "not_listed") query += " AND application_deadline IS NULL";
-        const memberAccess = await hasLifetimeMembership(request, env.DB);
+        const memberAccess = await hasPremiumMembership(request, env.DB);
         if (!memberAccess) {
           const fromIndex = query.indexOf("FROM scholarships");
           const countQuery = "SELECT destination_country, COUNT(*) AS opportunity_count " +
@@ -597,7 +613,7 @@ export default {
             access: "country_counts",
             countries,
             total_opportunities: countries.reduce((sum, row) => sum + row.opportunity_count, 0),
-            message: "Free preview shows opportunity counts by destination. Verified lifetime membership reveals institution names and full scholarship details."
+            message: "Free preview shows opportunity counts by destination. An active Premium subscription reveals institution names and full scholarship details."
           }, 200, cors);
         }
         query += " ORDER BY application_deadline IS NULL, application_deadline ASC LIMIT ? OFFSET ?";
