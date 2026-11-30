@@ -2,16 +2,21 @@
 
 **Status:** Draft for jurisdiction-specific legal review before publication  
 **Product:** Fund Africa Scholars  
-**Price:** USD $5 one-time payment
+**Price:** KES 250 monthly / USD $2 monthly; KES 2,000 annually / USD $15 annually
 
-## 1. Membership price and duration
-A lifetime membership costs USD $5 as a single payment. It is not a recurring subscription, has no automatic renewal and does not expire after a fixed number of months. The payment provider may display or settle an equivalent amount in another supported currency; any conversion, taxes or provider fees must be disclosed at checkout before the customer confirms payment.
+## 1. Membership price, duration and renewal
+
+Fund Africa Scholars offers Premium membership at KES 250 per month or USD $2 per month, and KES 2,000 per year or USD $15 per year. There is no free trial. The selected currency and total amount must be clearly displayed before the customer confirms payment.
+
+Monthly plans renew every month and annual plans renew every year when the customer authorises recurring card billing. Paystack recurring subscriptions currently support card payments (and Direct Debit in Nigeria); M-Pesa does not support automatic recurring subscription debits. Any M-Pesa renewal therefore requires a separately initiated payment flow and is not available in the first recurring-card implementation.
+
+Customers must be shown the renewal frequency, amount, currency, cancellation method and date before subscribing. Cancellation of renewal must stop future billing while preserving access through the already-paid period. A failed renewal must be communicated promptly; access must not extend beyond the verified paid-through date, except where a separately approved grace policy or mandatory law requires otherwise.
 
 ## 2. Free access
-Visitors may browse, search and view the number of verified opportunities available in each destination country without paying. School/university identities, individual scholarship titles, full opportunity details and official application links are reserved for verified lifetime members.
+Visitors may browse, search and view the number of verified opportunities available in each destination country without paying. School/university identities, individual scholarship titles, full opportunity details and official application links are reserved for verified Premium members.
 
 ## 3. Lifetime member features
-After the platform verifies a successful payment and activates the account, lifetime members receive:
+After the platform verifies a successful payment and activates the account, Premium members receive:
 - Reveal school, university and scholarship identities, full opportunity details and official application links.
 - Save/bookmark scholarships.
 - Application tracking.
