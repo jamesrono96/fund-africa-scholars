@@ -105,6 +105,28 @@ export async function handleAdmin(request, env, url) {
   const admin = await adminUser(request, env.DB);
   if (!admin) return json({ error: "Administrator access required." }, 403);
 
+  if (url.pathname === "/api/admin/subscriptions" && request.method === "GET") {
+    const limitValue = Number(url.searchParams.get("limit") || 25);
+    const offsetValue = Number(url.searchParams.get("offset") || 0);
+    if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 ||
+        !Number.isInteger(offsetValue) || offsetValue < 0 || offsetValue > 100000) {
+      return json({ error: "Use a limit from 1 to 100 and a non-negative offset." }, 400);
+    }
+    const result = await env.DB.prepare(`
+      SELECT s.id, s.user_id, u.full_name, u.email, s.plan_key, s.currency,
+             s.amount_minor, s.status, s.starts_at, s.current_period_end,
+             s.cancel_at_period_end, s.last_payment_at, s.created_at, s.updated_at,
+             (SELECT COUNT(*) FROM subscription_payments sp WHERE sp.subscription_id = s.id AND sp.status = 'succeeded') AS successful_payments
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      ORDER BY s.updated_at DESC LIMIT ? OFFSET ?
+    `).bind(limitValue + 1, offsetValue).all();
+    const rows = result.results || [];
+    const hasMore = rows.length > limitValue;
+    return json({ subscriptions: hasMore ? rows.slice(0, limitValue) : rows,
+      count: Math.min(rows.length, limitValue), limit: limitValue, offset: offsetValue, has_more: hasMore });
+  }
+
   if (url.pathname === "/api/admin/users" && request.method === "GET") {
     const limitRaw = url.searchParams.get("limit");
     const offsetRaw = url.searchParams.get("offset");
