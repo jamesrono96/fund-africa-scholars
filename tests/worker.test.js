@@ -448,7 +448,7 @@ test("student membership status is active only when a verified USD 5 lifetime pa
   assert.deepEqual(query.values, ["student-1"]);
 });
 
-test("unpaid student membership endpoint returns inactive lifetime entitlement", async () => {
+test("unpaid student membership endpoint returns inactive Premium entitlement and plan options", async () => {
   class UnpaidStudentDB extends StudentMockD1 {
     prepare(sql) {
       const prepared = super.prepare(sql);
@@ -467,7 +467,8 @@ test("unpaid student membership endpoint returns inactive lifetime entitlement",
   });
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.deepEqual(data.membership, { active: false, type: null, starts_at: null });
+  assert.deepEqual(data.membership, { active: false, type: null, plan_key: null, starts_at: null, ends_at: null, status: "inactive" });
+  assert.deepEqual(data.plans, [{ plan_key: "monthly", KES: 250, USD: 2 }, { plan_key: "annual", KES: 2000, USD: 15 }]);
 });
 
 test("unpaid students cannot access premium endpoints", async () => {
@@ -501,7 +502,7 @@ test("unpaid students cannot access premium endpoints", async () => {
     assert.equal(response.status, 402, method + " " + path);
     const data = await response.json();
     assert.equal(data.code, "PREMIUM_MEMBERSHIP_REQUIRED");
-    assert.deepEqual(data.price, { amount_minor: 500, currency: "USD", term: "lifetime" });
+    assert.deepEqual(data.plans, [{ plan_key: "monthly", KES: 250, USD: 2 }, { plan_key: "annual", KES: 2000, USD: 15 }]);
     assert.equal(db.statements.some(item => /^(INSERT|UPDATE|DELETE)/i.test(item.sql.trim())), false);
   }
 });
