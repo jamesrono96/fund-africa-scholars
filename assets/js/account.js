@@ -8,6 +8,22 @@
   const loginForm = $("login-form");
   const registerForm = $("register-form");
   const message = $("auth-message");
+  const countrySelect = $("country");
+  const phonePrefix = $("phone-prefix");
+  const phoneInput = $("register-phone");
+  const countryData = Array.isArray(window.FAS_COUNTRIES) ? window.FAS_COUNTRIES : [];
+  countryData.forEach(([name, iso, dial]) => {
+    const option = document.createElement("option");
+    option.value = name; option.textContent = name;
+    option.dataset.iso = iso; option.dataset.dial = dial;
+    countrySelect.append(option);
+  });
+  countrySelect.addEventListener("change", () => {
+    const selected = countrySelect.selectedOptions[0];
+    const dial = selected && selected.dataset.dial ? selected.dataset.dial : "";
+    phonePrefix.value = dial ? "+" + dial : "+";
+    phoneInput.placeholder = dial ? "Phone number (without +" + dial + ")" : "Choose your country first";
+  });
 
   $("year").textContent = new Date().getFullYear();
 
@@ -95,10 +111,21 @@
     }
   });
 
+  function normalizePhoneNumber() {
+    const selected = countrySelect.selectedOptions[0];
+    const dial = selected && selected.dataset.dial ? selected.dataset.dial : "";
+    let national = phoneInput.value.replace(/[^0-9+]/g, "");
+    if (national.startsWith("+")) return national;
+    national = national.replace(/^0+/, "");
+    return dial ? "+" + dial + national : "";
+  }
   registerForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!API_BASE) return setMessage(message, "Registration will be enabled after the backend is configured.", "error");
     const button = registerForm.querySelector("button[type=submit]");
+    if (!countrySelect.value) { countrySelect.focus(); return setMessage(message, "Please select your country of residence.", "error"); }
+    const normalizedPhone = normalizePhoneNumber();
+    if (!/^\+[1-9][0-9]{6,14}$/.test(normalizedPhone)) { phoneInput.focus(); return setMessage(message, "Enter a valid phone number for the selected country.", "error"); }
     button.disabled = true;
     setMessage(message, "Creating your account…");
     try {
@@ -107,7 +134,8 @@
         body: {
           full_name: $("full-name").value.trim(),
           email: $("register-email").value.trim(),
-          country_of_residence: $("country").value.trim() || null,
+          country_of_residence: countrySelect.value,
+          phone_number: normalizedPhone,
           password: $("register-password").value
         }
       });
