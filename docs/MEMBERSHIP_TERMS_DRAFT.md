@@ -15,7 +15,7 @@ Customers must be shown the renewal frequency, amount, currency, cancellation me
 ## 2. Free access
 Visitors may browse, search and view the number of verified opportunities available in each destination country without paying. School/university identities, individual scholarship titles, full opportunity details and official application links are reserved for verified Premium members.
 
-## 3. Lifetime member features
+## 3. Premium member features
 After the platform verifies a successful payment and activates the account, Premium members receive:
 - Reveal school, university and scholarship identities, full opportunity details and official application links.
 - Save/bookmark scholarships.
