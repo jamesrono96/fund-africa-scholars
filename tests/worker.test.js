@@ -448,6 +448,41 @@ test("student membership status is active only when a verified USD 5 lifetime pa
   assert.deepEqual(query.values, ["student-1"]);
 });
 
+test("verified recurring subscription returns active Premium entitlement", async () => {
+  class ActiveSubscriptionDB extends StudentMockD1 {
+    prepare(sql) {
+      const prepared = super.prepare(sql);
+      if (sql.includes("FROM memberships m")) {
+        return { bind: (...values) => { prepared.bind(...values); return {
+          first: async () => null, all: prepared.all, run: prepared.run
+        }; } };
+      }
+      if (sql.includes("FROM subscriptions")) {
+        return { bind: (...values) => { prepared.bind(...values); return {
+          first: async () => ({
+            plan_key: "annual", currency: "KES", amount_minor: 200000,
+            status: "active", starts_at: "2026-11-30T00:00:00.000Z",
+            current_period_end: "2027-11-30T00:00:00.000Z",
+            cancel_at_period_end: 0, last_payment_at: "2026-11-30T00:00:00.000Z"
+          }),
+          all: prepared.all, run: prepared.run
+        }; } };
+      }
+      return prepared;
+    }
+  }
+  const response = await worker.fetch(studentRequest("/api/student/membership", "GET"), {
+    DB: new ActiveSubscriptionDB(), APP_ORIGIN: "https://app.example.test"
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.membership.active, true);
+  assert.equal(data.membership.type, "recurring");
+  assert.equal(data.membership.plan_key, "annual");
+  assert.equal(data.membership.amount_minor, 200000);
+  assert.equal(data.membership.cancel_at_period_end, false);
+});
+
 test("unpaid student membership endpoint returns inactive Premium entitlement and plan options", async () => {
   class UnpaidStudentDB extends StudentMockD1 {
     prepare(sql) {
