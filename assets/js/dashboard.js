@@ -275,6 +275,23 @@
     button.addEventListener("click", () => startSubscription(button.dataset.subscribePlan));
   });
 
+  async function cancelMySubscription() {
+    if (!window.confirm("Cancel automatic renewal? Your Premium access will continue until the paid period ends.")) return;
+    const button = $("cancel-membership");
+    if (button) button.disabled = true;
+    const notice = $("membership-message");
+    try {
+      const result = await api("/api/billing/cancel", { method: "POST", body: {} });
+      if (notice) notice.textContent = result.message || "Future renewals cancelled.";
+      window.location.reload();
+    } catch (error) {
+      if (notice) notice.textContent = error.message;
+      if (button) button.disabled = false;
+    }
+  }
+  const cancelMembershipButton = $("cancel-membership");
+  if (cancelMembershipButton) cancelMembershipButton.addEventListener("click", cancelMySubscription);
+
   async function init() {
     if (!API_BASE) {
       $("profile-line").textContent = "Student account features are not connected yet.";
@@ -300,6 +317,8 @@
           : "Scholarship browsing is free. Premium unlocks saved scholarships, application tracking, deadline watch, private notes and personalised recommendations. Monthly: KSh 250 / $2. Annual: KSh 2,000 / $15. No free trial.";
         const checkout = $("membership-checkout");
         if (checkout) checkout.classList.toggle("hidden", member);
+        const cancelButton = $("cancel-membership");
+        if (cancelButton) cancelButton.classList.toggle("hidden", !(member && subscription.type === "recurring" && !subscription.cancel_at_period_end));
         const billingMessage = $("membership-message");
         if (billingMessage && new URLSearchParams(window.location.search).get("billing") === "return") {
           const reference = new URLSearchParams(window.location.search).get("reference");
