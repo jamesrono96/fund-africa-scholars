@@ -80,8 +80,7 @@ The migration has not been applied to any shared D1 database. Apply it to a disp
 ## Not yet available
 
 - M-Pesa recurring debits (Paystack does not support them for subscriptions).
-- A customer self-service cancellation flow using Paystack's subscription email token.
-- Administrator actions to cancel or suspend a provider subscription (the current admin view is read-only).
+- Cancellation controls are implemented for students and administrators in test mode. The Worker fetches the provider email token server-side and never returns or stores it in the browser or D1.
 - Live payment processing.
 - Production deployment or live database migration.
 - Live provider plan codes, secret keys or webhook configuration.
