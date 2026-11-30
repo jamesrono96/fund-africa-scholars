@@ -59,6 +59,17 @@ test("billing webhook rejects live credentials even when the mode says test", as
   assert.match((await response.json()).error, /Test webhook is not configured/);
 });
 
+test("student subscription cancellation remains unavailable outside configured test mode", async () => {
+  const response = await worker.fetch(studentRequest("/api/billing/cancel", "POST", {}), {
+    DB: new StudentMockD1(),
+    APP_ORIGIN: "https://app.example.test",
+    PAYMENT_MODE: "disabled",
+    PAYMENTS_ENABLED: "false"
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /configured test environment/);
+});
+
 test("billing checkout requires an authenticated student even with a test key", async () => {
   const response = await worker.fetch(request("/api/billing/checkout", {
     method: "POST",
