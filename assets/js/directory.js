@@ -60,7 +60,7 @@ function renderCountryCounts(countries,total){
   card.append(node("h3",country.destination_country||"Other destination"));
   const count=node("p",String(country.opportunity_count)+" scholarship "+(country.opportunity_count===1?"opportunity":"opportunities")+" available","country-count-number");
   card.append(count);
-  card.append(node("p","School and scholarship names are reserved for verified lifetime members.","summary"));
+  card.append(node("p","School and scholarship names are reserved for Premium subscribers.","summary"));
   const link=node("a","Join / sign in to unlock schools","official");
   link.href="account.html?mode=register#register-form";
   card.append(link);
@@ -104,7 +104,7 @@ async function loadRecommendations(){
   const response=await fetch(API_BASE+"/api/student/recommendations",{headers:{Accept:"application/json"},credentials:"include"});
   if(response.status===402){
    $("recommendations").classList.remove("hidden");
-   $("recommendation-note").textContent="Personalised recommendations are a premium feature. Scholarship browsing and searching remain free; a one-time USD $5 lifetime membership unlocks all five premium tools. Payment activation is not available yet.";
+   $("recommendation-note").textContent="Personalised recommendations are a Premium feature. Public scholarship previews remain free. Premium costs KSh 250 monthly / USD $2 or KSh 2,000 annually / USD $15, with no free trial. Live payments are not enabled.";
    return;
   }
   if(!response.ok)return;
@@ -142,7 +142,7 @@ async function search(event, offset=0){
   if(data.access==="country_counts"){
    hasMore=false;
    renderCountryCounts(Array.isArray(data.countries)?data.countries:[],Number(data.total_opportunities)||0);
-   $("status").textContent=data.message||"Free preview: opportunity counts by destination. Join as a lifetime member to reveal school names and full details.";
+   $("status").textContent=data.message||"Free preview: browse public scholarship information. Subscribe to Premium to reveal school names and full details.";
    return;
   }
   const items=Array.isArray(data.scholarships)?data.scholarships:[];
