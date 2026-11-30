@@ -152,7 +152,7 @@ async function checkout(request, env) {
     return json({ error: "A checkout is already pending. Complete it or wait 30 minutes before starting another." }, 409);
   }
 
-  const reference = "FAS_" + crypto.randomUUID().replaceAll("-", "");
+  const reference = "FAS-" + crypto.randomUUID().replaceAll("-", "");
   const intentId = crypto.randomUUID();
   const callbackOrigin = request.headers.get("Origin") || "";
   const callbackPath = new URL(callbackOrigin || "https://invalid.example").hostname.endsWith("github.io")
@@ -374,7 +374,7 @@ export async function handleBilling(request, env, url) {
     const user = await signedInUser(request, env.DB);
     if (!user) return json({ error: "Please sign in." }, 401);
     const reference = url.searchParams.get("reference") || "";
-    if (!/^FAS_[A-Fa-f0-9]{32}$/.test(reference)) return json({ error: "Invalid payment reference." }, 400);
+    if (!/^FAS-[A-Fa-f0-9]{32}$/.test(reference)) return json({ error: "Invalid payment reference." }, 400);
     const intent = await env.DB.prepare(`
       SELECT plan_key, currency, amount_minor, status, verified_at
       FROM payment_intents WHERE provider_reference = ? AND user_id = ? LIMIT 1
