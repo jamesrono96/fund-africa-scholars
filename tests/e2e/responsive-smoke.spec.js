@@ -68,6 +68,21 @@ test.describe("responsive page smoke checks", () => {
     await expect(page.locator("#auth-message")).toHaveAttribute("aria-live", "polite");
   });
 
+  test("registration requires country and automatically displays its phone calling code", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/account.html?mode=register", { waitUntil: "domcontentloaded" });
+    const country = page.locator("#country");
+    await expect(country).toHaveAttribute("required", "");
+    await expect(country.locator("option")).toHaveCount(128);
+    await country.selectOption({ label: "Kenya" });
+    await expect(page.locator("#phone-prefix")).toHaveValue("+254");
+    await expect(page.locator("#register-phone")).toBeRequired();
+    await country.selectOption({ label: "Somalia" });
+    await expect(page.locator("#phone-prefix")).toHaveValue("+252");
+    await country.selectOption({ label: "United States" });
+    await expect(page.locator("#phone-prefix")).toHaveValue("+1");
+  });
+
   test("scholarship directory exposes labelled search filters and live status on phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/directory.html", { waitUntil: "domcontentloaded" });
