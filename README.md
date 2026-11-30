@@ -32,6 +32,9 @@ A scholarship discovery and student-support platform focused on helping African 
 - `assets/js/admin.js` — admin dashboard interactions
 - `worker/admin.js` — admin-only scholarship management API handlers
 - `worker/student.js` — authenticated profile, destination recommendations, saved-scholarship and application-tracking API handlers
+- `worker/billing.js` — test-only Paystack recurring checkout, webhook verification and subscription renewal processing
+- `db/migrations/0011_recurring_subscriptions.sql` — recurring payment intents, subscriptions, payment history and webhook event records
+- `docs/BILLING_TEST_MODE.md` — test-mode plan setup, secret configuration and validation checklist
 - `db/schema.sql` — initial relational database schema
 - `worker/index.js` — API foundation with scholarship listing, detail and student authentication endpoints
 - `db/migrations/0002_auth_rate_limits.sql` — rate-limit table migration
