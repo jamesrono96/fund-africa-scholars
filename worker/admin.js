@@ -1,4 +1,5 @@
 import { readJsonLimited } from "./request.js";
+import { cancelProviderSubscription } from "./billing.js";
 const SESSION_COOKIE = "fas_session";
 const LEVELS = new Set(["Undergraduate", "Masters", "PhD", "Postdoctoral", "Diploma", "Certificate"]);
 const FUNDING = new Set(["fully_funded", "partially_funded", "tuition_only", "stipend", "unspecified"]);
@@ -104,6 +105,29 @@ export async function handleAdmin(request, env, url) {
   if (isMutation && !originAllowed(request, env)) return json({ error: "Request origin is not allowed." }, 403);
   const admin = await adminUser(request, env.DB);
   if (!admin) return json({ error: "Administrator access required." }, 403);
+
+  const cancelSubscriptionMatch = url.pathname.match(/^\/api\/admin\/subscriptions\/([0-9a-f-]{36})\/cancel$/i);
+  if (cancelSubscriptionMatch && request.method === "POST") {
+    const subscription = await env.DB.prepare(`
+      SELECT s.*, u.email FROM subscriptions s
+      JOIN users u ON u.id = s.user_id WHERE s.id = ? LIMIT 1
+    `).bind(cancelSubscriptionMatch[1]).first();
+    if (!subscription) return json({ error: "Subscription not found." }, 404);
+    if (!subscription.provider_subscription_code) return json({ error: "Provider subscription reference is unavailable." }, 409);
+    if (subscription.status === "non_renewing" || subscription.cancel_at_period_end) {
+      return json({ message: "Subscription is already set not to renew." });
+    }
+    try {
+      await cancelProviderSubscription(env, subscription);
+      await env.DB.prepare(`
+        UPDATE subscriptions SET status = 'non_renewing', cancel_at_period_end = 1,
+          updated_at = CURRENT_TIMESTAMP WHERE id = ?
+      `).bind(subscription.id).run();
+      return json({ message: "Future renewals cancelled. Premium access remains active through the paid period." });
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Unable to cancel subscription." }, 502);
+    }
+  }
 
   if (url.pathname === "/api/admin/subscriptions" && request.method === "GET") {
     const limitValue = Number(url.searchParams.get("limit") || 25);
