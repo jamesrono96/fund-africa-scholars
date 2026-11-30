@@ -57,7 +57,7 @@ test("free visitor sees an unlock notice and never receives the institution name
   await page.goto("/scholarship.html?id=verified-test-1");
   await expect(page.getByRole("heading", { name: "Unlock school and scholarship details" })).toBeVisible();
   await expect(page.locator("#provider")).toContainText("Premium membership required");
-  await expect(page.locator("#description")).toContainText("number of verified opportunities");
+  await expect(page.locator("#description")).toContainText("public scholarship previews");
   await expect(page.locator("#provider")).not.toContainText("Example International University");
   await expect(page.locator(".side").getByRole("link", { name: "Register / sign in" })).toHaveAttribute("href", "account.html?mode=register#register-form");
   await expect(page.locator("#official-link")).toBeHidden();
