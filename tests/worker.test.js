@@ -687,7 +687,9 @@ test("admin discovery summary reports candidate, field-review and run totals", a
   assert.deepEqual(await response.json(),{
     candidates:{pending:3,accepted:1},
     field_reviews:{approved:4,needs_follow_up:2},
-    runs:{completed:5,failed:1}
+    runs:{completed:5,failed:1},
+    sources:{},
+    scholarships:{total:0,draft:0,published_to_students:0,verified_not_published:0,needs_review:0,rejected:0,archived:0}
   });
 });
 
