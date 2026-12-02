@@ -221,7 +221,9 @@ async function loadDiscoverySummary(){
   const sections=[
    ["Candidates",data.candidates||{},[["pending","Pending"],["needs_review","Needs review"],["accepted","Accepted"],["rejected","Rejected"],["duplicate","Duplicates"]]],
    ["Field reviews",data.field_reviews||{},[["approved","Approved"],["rejected","Rejected"],["needs_follow_up","Needs follow-up"]]],
-   ["Discovery runs",data.runs||{},[["completed","Completed"],["failed","Failed"],["running","Running"]]]
+   ["Discovery runs",data.runs||{},[["completed","Completed"],["failed","Failed"],["running","Running"]]],
+   ["Registered sources",data.sources||{},[["active","Active sources"],["inactive","Inactive sources"]]],
+   ["Scholarships",data.scholarships||{},[["total","Total records"],["draft","Draft / awaiting verification"],["verified_not_published","Verified, not published"],["published_to_students","Published and visible to students"],["needs_review","Needs review"],["rejected","Rejected"],["archived","Archived"]]]
   ];
   const host=$("discovery-summary");host.replaceChildren();
   for(const [title,counts,items] of sections){
