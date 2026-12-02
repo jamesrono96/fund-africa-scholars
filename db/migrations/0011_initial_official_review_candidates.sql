@@ -63,3 +63,25 @@ VALUES
     '{"research_checked_at":"2026-12-02","discovery_method":"official_page_research_seed","requires_human_verification":true,"funding_type_suggestion":"tuition_only","structured_suggestions":{"funding":[{"value":"£5,000 tuition fee discount for the first year of study in 2027-28","evidence":"The award is offered as a £5,000 discount on your tuition fees for the first year of study in 2027-28 only.","confidence":"high"}],"study_levels":[{"value":"Undergraduate","evidence":"Level Undergraduate","confidence":"high"}],"eligibility":[{"value":"Overseas-fee international applicants from specified countries; African Union member states are included","evidence":"Africa | All member states of the African Union","confidence":"high"}],"deadlines":[]}}',
     'pending'
   );
+
+
+-- Oxford's 2027 Reach Oxford cycle is announced but its detailed application
+-- instructions are scheduled to appear in January 2027; retain as a pending lead.
+INSERT OR IGNORE INTO scholarship_sources
+  (id,name,official_domain,source_url,source_type,country,check_frequency_days,notes,is_active)
+VALUES
+  ('fas-src-oxford','University of Oxford Scholarships','ox.ac.uk','https://www.ox.ac.uk/admissions/undergraduate/fees-and-funding/oxford-bursaries-and-scholarships/reach-oxford','university','United Kingdom',14,'Official Reach Oxford page; recheck when 2027 application instructions are published in January.',1);
+
+INSERT OR IGNORE INTO scholarship_candidates
+  (id,source_id,title,provider,destination_country,official_url,normalized_url,content_fingerprint,summary,application_deadline,extracted_data_json,review_status)
+VALUES
+  (
+    'fas-cand-oxford-reach-2027','fas-src-oxford','Reach Oxford Scholarship (2027 entry)','University of Oxford','United Kingdom',
+    'https://www.ox.ac.uk/admissions/undergraduate/fees-and-funding/oxford-bursaries-and-scholarships/reach-oxford',
+    'https://www.ox.ac.uk/admissions/undergraduate/fees-and-funding/oxford-bursaries-and-scholarships/reach-oxford',
+    'fas-seed-oxford-reach-2027',
+    '2027-entry undergraduate scholarship for nationals of eligible low-income / DAC ODA countries, including Somalia. Covers course fees, a grant for living costs and one return air fare per year for 3 or 4 years depending on course length. Applicants must first secure an Oxford admission offer; highest academic ability, financial need and social commitment are considered. Medicine is excluded. The University says 2027 application details will be published in January 2027; the published scholarship deadline is 26 January 2027 at 12 noon UK time. Highly competitive; around 2–3 awards per year. Keep pending until the 2027 application instructions are released and checked.',
+    '2027-01-26',
+    '{"research_checked_at":"2026-12-02","discovery_method":"official_page_research_seed","requires_human_verification":true,"funding_type_suggestion":"fully_funded","application_deadline_time":"12:00 UK time","application_details_expected":"January 2027","structured_suggestions":{"funding":[{"value":"Course fees, a grant for living costs and one return air fare per year","evidence":"Course fees, a grant for living costs and one return air fare per year","confidence":"high"}],"study_levels":[{"value":"Undergraduate","evidence":"Undergraduate","confidence":"high"}],"eligibility":[{"value":"Nationals of eligible DAC ODA countries including Somalia; new undergraduate students; all listed subjects except Medicine; admission offer required","evidence":"Somalia","confidence":"high"}],"deadlines":[{"value":"26 January 2027, 12 noon UK time; 2027 application details published in January 2027","evidence":"For 2027 entry applicants who apply by the 26 January 2027 scholarship deadline","confidence":"high"}]}}',
+    'pending'
+  );
