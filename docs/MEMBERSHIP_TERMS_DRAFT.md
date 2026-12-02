@@ -2,16 +2,16 @@
 
 **Status:** Draft for jurisdiction-specific legal review before publication  
 **Product:** Fund Africa Scholars  
-**Price:** USD $5 one-time payment
+**Price:** USD $2 per month or USD $12 per year
 
 ## 1. Membership price and duration
-A lifetime membership costs USD $5 as a single payment. It is not a recurring subscription, has no automatic renewal and does not expire after a fixed number of months. The payment provider may display or settle an equivalent amount in another supported currency; any conversion, taxes or provider fees must be disclosed at checkout before the customer confirms payment.
+Membership is offered at USD $2 per month or USD $12 per year. These are recurring membership plans, not lifetime access. The final renewal, cancellation, grace-period and expiry rules must be confirmed by the operator and reviewed for applicable consumer law before checkout is enabled. The payment provider may display or settle an equivalent amount in another supported currency; any conversion, taxes or provider fees must be disclosed at checkout before the customer confirms payment.
 
 ## 2. Free access
 Visitors may browse, search and view the number of verified opportunities available in each destination country without paying. School/university identities, individual scholarship titles, full opportunity details and official application links are reserved for verified lifetime members.
 
 ## 3. Lifetime member features
-After the platform verifies a successful payment and activates the account, lifetime members receive:
+After the platform verifies a successful payment and activates the account, active members receive:
 - Reveal school, university and scholarship identities, full opportunity details and official application links.
 - Save/bookmark scholarships.
 - Application tracking.
