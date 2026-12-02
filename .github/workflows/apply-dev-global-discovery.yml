@@ -58,5 +58,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          node scripts/apply-d1-sql.mjs "SELECT COUNT(*) AS active_sources FROM scholarship_sources WHERE is_active=1"
-          node scripts/apply-d1-sql.mjs "SELECT COUNT(*) AS pending_candidates FROM scholarship_candidates WHERE review_status='pending'"
+          node scripts/apply-d1-sql.mjs db/verify_global_discovery.sql
