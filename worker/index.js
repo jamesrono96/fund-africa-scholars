@@ -515,6 +515,23 @@ export default {
         return withCors(response, cors);
       }
 
+      if (url.pathname === "/api/scholarships/summary" && request.method === "GET") {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN funding_type = 'fully_funded' THEN 1 ELSE 0 END) AS full_count,
+            SUM(CASE WHEN funding_type IN ('partially_funded', 'tuition_only', 'stipend') THEN 1 ELSE 0 END) AS partial_count
+          FROM scholarships
+          WHERE publication_status = 'published'
+            AND verification_status = 'verified'
+            AND (application_deadline IS NULL OR application_deadline >= date('now'))
+        `).first();
+        return json({
+          full_scholarships: Number(row?.full_count) || 0,
+          partial_scholarships: Number(row?.partial_count) || 0,
+          basis: "currently_open_verified_opportunities"
+        }, 200, cors);
+      }
+
       if (url.pathname.startsWith("/api/scholarships/") && request.method === "GET") {
         if (!(await hasLifetimeMembership(request, env.DB))) {
           return json({ error: "Join as a verified lifetime member to reveal the school, scholarship title and full opportunity details.", code: "PREMIUM_MEMBERSHIP_REQUIRED", price: { amount_minor: 500, currency: "USD", term: "lifetime" } }, 402, cors);
