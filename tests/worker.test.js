@@ -239,7 +239,7 @@ test("free public scholarship search reveals only opportunity counts by country"
   assert.equal(Object.hasOwn(data, "scholarships"), false);
   assert.ok(db.statements.at(-1).sql.includes("SELECT destination_country, COUNT(*) AS opportunity_count"));
   assert.match(db.statements.at(-1).sql, /publication_status = 'published'/);
-  assert.match(db.statements.at(-1).sql, /verification_status = 'verified'/);
+  assert.doesNotMatch(db.statements.at(-1).sql, /verification_status = 'verified'/);
 });
 
 test("free users cannot retrieve a scholarship detail or institution identity", async () => {
@@ -708,7 +708,7 @@ test("scheduled discovery safely skips when D1 is unavailable", async () => {
 });
 
 
-test("public scholarship summary exposes only full and partial totals for current verified records", async () => {
+test("public scholarship summary exposes full and partial totals for published records", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships/summary"), { DB: db });
   assert.equal(response.status, 200);
@@ -720,7 +720,7 @@ test("public scholarship summary exposes only full and partial totals for curren
   });
   assert.deepEqual(Object.keys(data).sort(), ["basis", "full_scholarships", "partial_scholarships"]);
   assert.match(db.statements[0].sql, /publication_status = 'published'/);
-  assert.match(db.statements[0].sql, /verification_status = 'verified'/);
+  assert.doesNotMatch(db.statements[0].sql, /verification_status = 'verified'/);
   assert.match(db.statements[0].sql, /application_deadline IS NULL OR application_deadline >= date\('now'\)/);
   assert.match(db.statements[0].sql, /funding_type = 'fully_funded'/);
   assert.match(db.statements[0].sql, /'partially_funded', 'tuition_only', 'stipend'/);
