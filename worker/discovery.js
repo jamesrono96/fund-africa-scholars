@@ -417,7 +417,7 @@ export async function handleDiscovery(request, env, url) {
     return json({id,decision,message:"Field-level review recorded against a saved extraction and its evidence. This decision does not verify or publish the scholarship."},201);
   }
 
-  const publishMatch = url.pathname.match(/^\\/api\\/admin\\/discovery\\/candidates\\/([a-f0-9-]{36})\\/publish$/i);
+  const publishMatch = url.pathname.match(/^\/api\/admin\/discovery\/candidates\/([a-f0-9-]{36})\/publish$/i);
   if (publishMatch && request.method === "POST") {
     const candidate = await env.DB.prepare("SELECT c.id,c.review_status,c.scholarship_id,sh.title,sh.provider,sh.destination_country,sh.study_levels,sh.funding_type,sh.eligibility_summary,sh.official_url,sh.verification_status,sh.publication_status FROM scholarship_candidates c LEFT JOIN scholarships sh ON sh.id=c.scholarship_id WHERE c.id=?").bind(publishMatch[1]).first();
     if (!candidate) return json({ error: "Candidate not found." }, 404);
