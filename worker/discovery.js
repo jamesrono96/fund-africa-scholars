@@ -30,7 +30,15 @@ async function requireAdmin(request, db) {
   return user?.role === "admin" ? user : null;
 }
 function originAllowed(request, env) {
-  return Boolean(env.APP_ORIGIN && request.headers.get("Origin") === env.APP_ORIGIN);
+  const origin = request.headers.get("Origin");
+  if (!origin) return false;
+  // Wrangler configures APP_ORIGINS as a comma-separated allowlist.
+  // Retain APP_ORIGIN as a single-origin fallback for isolated environments.
+  const allowed = typeof env.APP_ORIGINS === "string"
+    ? env.APP_ORIGINS.split(",").map(value => value.trim()).filter(Boolean)
+    : [];
+  if (typeof env.APP_ORIGIN === "string" && env.APP_ORIGIN.trim()) allowed.push(env.APP_ORIGIN.trim());
+  return allowed.includes(origin);
 }
 async function readBody(request) {
   return readJsonLimited(request, 12000);
