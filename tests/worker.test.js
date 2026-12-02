@@ -930,3 +930,35 @@ test("email confirmation rejects an untrusted origin before token lookup", async
   assert.equal(db.statements.length, 0);
 });
 
+
+
+test("official source registration accepts www subdomains and stores the normalized official domain", async () => {
+  class SourceRegistrationDB extends MockD1 {
+    prepare(sql) {
+      const statement={sql,values:[]};this.statements.push(statement);
+      const prepared={
+        bind:(...values)=>{statement.values=values;return prepared;},
+        first:async()=>sql.includes("FROM sessions JOIN users")?{id:"admin-1",role:"admin"}:null,
+        all:async()=>({results:[]}),
+        run:async()=>({meta:{changes:1}})
+      };return prepared;
+    }
+  }
+  const db=new SourceRegistrationDB();
+  const response=await worker.fetch(request("/api/admin/discovery/sources",{
+    method:"POST",
+    headers:{"content-type":"application/json",origin:"https://app.example.test",cookie:"fas_session=admin-token"},
+    body:JSON.stringify({
+      name:"Example University",
+      official_domain:"example.edu",
+      source_url:"https://www.example.edu/scholarships",
+      source_type:"university",
+      country:"United Kingdom",
+      check_frequency_days:14
+    })
+  }),{DB:db,APP_ORIGIN:"https://app.example.test"});
+  assert.equal(response.status,201);
+  const insert=db.statements.find(x=>x.sql.includes("INSERT INTO scholarship_sources"));
+  assert.equal(insert.values[2],"example.edu");
+  assert.equal(insert.values[3],"https://www.example.edu/scholarships");
+});
