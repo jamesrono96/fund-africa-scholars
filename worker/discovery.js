@@ -312,6 +312,13 @@ export async function handleDiscovery(request, env, url) {
   if (!admin) return json({ error: "Administrator access required." }, 403);
 
 
+  if(url.pathname==="/api/admin/discovery/search" && request.method==="POST"){
+    const sources=await env.DB.prepare("SELECT id,name,official_domain,source_url,source_type,country,check_frequency_days FROM scholarship_sources WHERE is_active=1 ORDER BY last_checked_at IS NULL DESC,last_checked_at ASC LIMIT 10").all();
+    const results=[];
+    for(const source of sources.results||[]) results.push({source:source.name,...(await scanSource(source,env,admin.id))});
+    await audit(env.DB,admin.id,"discovery.admin_search","scholarship_source",null,{sources_checked:results.length});
+    return json({checked:results.length,results,message:"Official sources checked. New scholarship links were sent through AI evidence extraction where Workers AI is configured."});
+  }
   const scanMatch=url.pathname.match(/^\/api\/admin\/discovery\/sources\/([a-f0-9-]{36})\/check$/i);
   if(scanMatch && request.method==="POST"){
     const source=await env.DB.prepare("SELECT id,name,official_domain,source_url,country,is_active FROM scholarship_sources WHERE id=?").bind(scanMatch[1]).first();
