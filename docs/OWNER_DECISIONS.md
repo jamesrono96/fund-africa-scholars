@@ -16,11 +16,12 @@ The platform can continue to be developed in GitHub. The owner has approved the 
 
 ## 3. Approved membership model
 **Owner-approved commercial policy:**
-- Monthly membership: **USD $2 per month**.
-- Yearly membership: **USD $12 per year**.
-- These are recurring membership terms (monthly or yearly), not a lifetime payment.
-- Public access: everyone can browse, search and view scholarship details and official application links for free.
-- An active paid member receives **all five premium features while the membership is active**:
+- Monthly Plan: **USD $3 per month**.
+- Annual Plan: **USD $20 per year**.
+- Decided by the owner on 2 December 2026; this overrides every earlier price, including USD $2 / USD $12 and the USD $5 one-time lifetime plan. A lifetime plan is not offered.
+- Both plans provide the same Premium benefits.
+- Public access: free students can browse publicly available scholarship opportunities.
+- An active Premium member receives protected scholarship information (full scholarship details and official application links) and **all five premium features while the membership is active**:
   1. Save/bookmark scholarships.
   2. Maintain an application tracker.
   3. Use deadline watch and reminders.
@@ -29,7 +30,7 @@ The platform can continue to be developed in GitHub. The owner has approved the 
 - The five features are included together; there are no separate premium tiers in this approved model.
 - **Payments remain disabled** until the owner gives separate, explicit approval to begin payment integration and another explicit approval to activate live payments.
 
-The membership term and renewal/expiry state must be recorded server-side after payment is independently verified by the selected provider. A browser redirect or client-side flag must never grant membership. Monthly and yearly entitlements must expire or renew according to the final, legally reviewed terms.
+The membership term and renewal/expiry state must be recorded server-side after payment is independently verified by the selected provider. A browser redirect or client-side flag must never grant membership. Monthly and annual entitlements expire on their recorded expiry date, enforced on the server. Automatic renewals, payment webhooks and real transactions are not active and require the owner's approval of the payment provider and integration. Existing accounts, payment records and legitimate membership entitlements are preserved and are never converted automatically.
 
 Before accepting money, the owner must also:
 - Select a provider that supports intended African countries and payment methods, including intended mobile-money/card options.
@@ -60,4 +61,4 @@ No payment provider or checkout should be connected, configured or activated wit
 - AI suggestions remain unverified; human approval is mandatory.
 
 ## Final approval boundary
-Production deployment, live payments, real student data collection and production secrets remain disabled until the owner explicitly approves the relevant decisions and the release gate is satisfied. Approval of the USD $2 monthly / USD $12 yearly pricing policy is not permission to activate payment integration or live recurring billing. Never send passwords, API tokens or payment credentials in chat or commit them to GitHub.
+Production deployment, live payments, real student data collection and production secrets remain disabled until the owner explicitly approves the relevant decisions and the release gate is satisfied. Approval of the USD $3 monthly / USD $20 annual pricing policy is not permission to activate payment integration or live recurring billing. Never send passwords, API tokens or payment credentials in chat or commit them to GitHub.

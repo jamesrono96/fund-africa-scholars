@@ -47,10 +47,14 @@ test("directory displays an honest empty state and submits search filters", asyn
       if (url.includes("/api/scholarships")) {
         window.__lastScholarshipRequest = url;
         return Promise.resolve(new Response(JSON.stringify({
-          access: "country_counts",
-          countries: [{ destination_country: "Canada", opportunity_count: 7 }],
-          total_opportunities: 7,
-          message: "Free preview shows opportunity counts by destination."
+          access: "public",
+          scholarships: [{
+            id: "public-1", title: "Northern Lights Masters Award", destination_country: "Canada",
+            study_levels: JSON.stringify(["Masters"]), subject_areas: JSON.stringify(["Computer Science"]),
+            funding_type: "fully_funded", eligibility_summary: "Open to citizens of African countries.",
+            application_deadline: "2027-03-01", availability: "open", verification_status: "verified"
+          }],
+          count: 1, limit: 20, offset: 0, has_more: false
         }), { status: 200, headers: { "content-type": "application/json" } }));
       }
       if (url.includes("/api/student/recommendations")) {
@@ -64,7 +68,7 @@ test("directory displays an honest empty state and submits search filters", asyn
 
   page.on("pageerror", error => console.log("DIRECTORY_PAGE_ERROR:", error.message));
   await page.goto("/directory.html");
-  await expect(page.locator("#status")).toContainText("Free preview");
+  await expect(page.locator("#status")).toContainText("Free listings");
   await page.locator("#q").fill("computer science");
   await page.locator("#country").fill("Canada");
   await page.locator("#level").selectOption("Masters");
@@ -73,9 +77,12 @@ test("directory displays an honest empty state and submits search filters", asyn
   const requestedUrl = await page.evaluate(() => window.__lastScholarshipRequest);
   expect(requestedUrl).toContain("country=Canada");
   expect(requestedUrl).toContain("level=Masters");
-  await expect(page.locator("#results")).toContainText("7 scholarship opportunities");
-  await expect(page.locator("#results")).not.toContainText("Example University");
-  await expect(page.locator("#results a")).toHaveAttribute("href", "account.html?mode=register#register-form");
+  const card = page.locator("#results .card");
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole("link", { name: "Northern Lights Masters Award" })).toHaveAttribute("href", "scholarship.html?id=public-1");
+  await expect(card).toContainText("School or provider: Premium members only");
+  await expect(card).toContainText("Open to citizens of African countries.");
+  await expect(card.getByRole("link", { name: "Official application" })).toHaveCount(0);
 });
 
 test("student can register and sign out in the account interface", async ({ page }) => {
@@ -137,7 +144,7 @@ test("student dashboard loads private workspace and saves profile preferences", 
   );
   await page.route(`${API}/api/student/membership`, route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      membership: { active: true, type: "lifetime", starts_at: "2026-11-28" },
+      membership: { active: true, status: "active", type: "annual", plan_label: "Annual Premium", legacy: false, starts_at: "2026-11-28", expires_at: "2027-11-28T00:00:00.000Z", auto_renews: false },
       premium_features: ["saved_scholarships", "application_tracker", "deadline_watch", "private_application_notes", "personalised_recommendations"]
     }) })
   );
@@ -165,6 +172,8 @@ test("student dashboard loads private workspace and saves profile preferences", 
 
   await page.goto("/dashboard.html");
   await expect(page.locator("#welcome")).toHaveText("Welcome, Test");
+  await expect(page.locator("#membership-panel")).toContainText("Current plan: Annual Premium");
+  await expect(page.locator("#membership-panel")).toContainText("active until 28 November 2027");
   await expect(page.locator("#saved-list")).toContainText("Test Global Scholarship");
   await page.locator("#apps-tab").click();
   await expect(page.locator("#apps-list textarea")).toHaveValue("Draft my statement");
@@ -199,7 +208,7 @@ test("student can add a saved scholarship to the tracker, update it, save notes 
   );
   await page.route(`${API}/api/student/membership`, route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      membership: { active: true, type: "lifetime", starts_at: "2026-11-28" },
+      membership: { active: true, status: "active", type: "annual", plan_label: "Annual Premium", legacy: false, starts_at: "2026-11-28", expires_at: "2027-11-28T00:00:00.000Z", auto_renews: false },
       premium_features: ["saved_scholarships", "application_tracker", "deadline_watch", "private_application_notes", "personalised_recommendations"]
     }) })
   );
@@ -272,7 +281,7 @@ test("free student can browse and manage profile but premium workspace stays loc
   );
   await page.route(`${API}/api/student/membership`, route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      membership: { active: false, type: null, starts_at: null },
+      membership: { active: false, status: "none", type: null, plan_label: null, legacy: false, starts_at: null, expires_at: null, auto_renews: false },
       premium_features: ["saved_scholarships", "application_tracker", "deadline_watch", "private_application_notes", "personalised_recommendations"]
     }) })
   );
@@ -292,8 +301,9 @@ test("free student can browse and manage profile but premium workspace stays loc
   });
 
   await page.goto("/dashboard.html");
-  await expect(page.locator("#membership-panel")).toContainText("Unlock all five premium student tools");
-  await expect(page.locator("#membership-panel")).toContainText("one-time USD $5 lifetime membership");
+  await expect(page.locator("#membership-panel")).toContainText("Current plan: Free");
+  await expect(page.locator("#membership-panel")).toContainText("USD $3 per month or USD $20 per year");
+  await expect(page.locator("#membership-panel")).not.toContainText("lifetime");
   await expect(page.locator("#profile-email")).toHaveValue("free@example.test");
   await expect(page.locator("#saved-tab")).toBeDisabled();
   await expect(page.locator("#apps-tab")).toBeDisabled();
@@ -333,7 +343,13 @@ test("admin dashboard loads mocked records and discovery metrics without publish
     calls.push({ path: url.pathname, method: route.request().method() });
     const responses = {
       "/api/admin/scholarships": { scholarships: [] },
-      "/api/admin/users": { users: [{ full_name: "Test Student", email: "student@example.test", country_of_residence: "Somalia", role: "student", email_verified_at: null, membership_status: null, created_at: "2026-11-01" }], count: 1, has_more: false },
+      "/api/admin/users": { users: [
+        { full_name: "Test Student", email: "student@example.test", country_of_residence: "Somalia", role: "student", email_verified_at: null, membership_status: null, membership_entitlement: { active: false, state: "none" }, created_at: "2026-11-01" },
+        { full_name: "Paid Student", email: "member@example.test", country_of_residence: "Kenya", role: "student", email_verified_at: "2026-11-01", membership_status: "active", membership_type: "annual", membership_ends_at: "2027-11-01T00:00:00.000Z", payment_status: "succeeded", membership_entitlement: { active: true, state: "active", expires_at: "2027-11-01T00:00:00.000Z" }, created_at: "2026-11-01" },
+        { full_name: "Unpaid Student", email: "pending@example.test", country_of_residence: "Ghana", role: "student", email_verified_at: "2026-11-01", membership_status: "active", membership_type: "monthly", membership_ends_at: "2027-01-01T00:00:00.000Z", payment_status: "pending", membership_entitlement: { active: false, state: "unverified" }, created_at: "2026-11-01" },
+        { full_name: "Refunded Student", email: "refunded@example.test", country_of_residence: "Uganda", role: "student", email_verified_at: "2026-11-01", membership_status: "active", membership_type: "annual", membership_ends_at: "2027-11-01T00:00:00.000Z", payment_status: "refunded", membership_entitlement: { active: false, state: "refunded" }, created_at: "2026-11-01" },
+        { full_name: "Old Client Student", email: "old@example.test", country_of_residence: "Rwanda", role: "student", email_verified_at: "2026-11-01", membership_status: "active", membership_type: "monthly", created_at: "2026-11-01" }
+      ], count: 5, has_more: false },
       "/api/admin/audit-logs": { audit_logs: [{ id: "audit-1", action: "scholarship.updated", target_type: "scholarship", target_id: "scholarship-1", actor_email: "admin@example.test", actor_name: "Test Admin", details_json: '{"changed_fields":["deadline"]}', created_at: "2026-11-02" }], count: 1, has_more: false },
       "/api/admin/discovery/sources": { sources: [] },
       "/api/admin/discovery/candidates": { candidates: [] },
@@ -362,6 +378,15 @@ test("admin dashboard loads mocked records and discovery metrics without publish
   await expect(page.locator("#summary-message")).toContainText("Discovery metrics refreshed");
   await expect(page.locator("#admin-users")).toContainText("student@example.test");
   await expect(page.locator("#admin-users")).toContainText("Not verified");
+  const userRow = email => page.locator("#admin-users tr").filter({ hasText: email });
+  await expect(userRow("student@example.test")).toContainText("No membership");
+  await expect(userRow("member@example.test")).toContainText("Annual Premium · Active · paid and verified · expires 2027-11-01");
+  await expect(userRow("pending@example.test")).toContainText("Unverified");
+  await expect(userRow("pending@example.test")).not.toContainText("Active");
+  await expect(userRow("refunded@example.test")).toContainText("Inactive · payment refunded");
+  // A row that only says "active", with no server entitlement decision, is never shown as active.
+  await expect(userRow("old@example.test")).toContainText("Unverified · entitlement could not be confirmed");
+  await expect(userRow("old@example.test")).not.toContainText("Active");
   await expect(page.locator("#admin-audit")).toContainText("scholarship.updated");
   await expect(page.locator("#admin-audit")).toContainText("admin@example.test");
   await expect(page.locator("#discovery-summary")).toContainText("Pending: 2");
@@ -387,7 +412,7 @@ test("student dashboard deadline watch highlights deadlines within 30 days", asy
     body: JSON.stringify({ user: { full_name: "Test Student", email: "student@example.test" } }) }));
   await page.route(`${API}/api/student/membership`, route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      membership: { active: true, type: "lifetime", starts_at: "2026-11-28" },
+      membership: { active: true, status: "active", type: "annual", plan_label: "Annual Premium", legacy: false, starts_at: "2026-11-28", expires_at: "2027-11-28T00:00:00.000Z", auto_renews: false },
       premium_features: ["saved_scholarships", "application_tracker", "deadline_watch", "private_application_notes", "personalised_recommendations"]
     }) })
   );
@@ -402,4 +427,15 @@ test("student dashboard deadline watch highlights deadlines within 30 days", asy
   await expect(page.locator("#deadline-list")).toContainText("Deadline Test Award");
   await expect(page.locator("#deadline-list")).toContainText("5 day(s) remaining");
   await expect(page.locator("#deadline-list a")).toHaveAttribute("href", "https://university.example/deadline");
+});
+
+test("homepage offers exactly the Monthly $3 and Annual $20 plans", async ({ page }) => {
+  await page.goto("/index.html");
+  await expect(page.locator("#membership .pricecard")).toHaveCount(2);
+  await expect(page.locator("#plan-monthly")).toContainText("Monthly Plan");
+  await expect(page.locator("#plan-monthly .price")).toHaveText("$3 / month");
+  await expect(page.locator("#plan-annual")).toContainText("Annual Plan");
+  await expect(page.locator("#plan-annual .price")).toHaveText("$20 / year");
+  await expect(page.locator("#membership")).not.toContainText(/lifetime/i);
+  await expect(page.locator("#membership")).toContainText("Payments are not enabled yet");
 });

@@ -1,4 +1,5 @@
 import { readJsonLimited } from "./request.js";
+import { describeEntitlement } from "./membership.js";
 const SESSION_COOKIE = "fas_session";
 const LEVELS = new Set(["Undergraduate", "Masters", "PhD", "Postdoctoral", "Diploma", "Certificate"]);
 const FUNDING = new Set(["fully_funded", "partially_funded", "tuition_only", "stipend", "unspecified"]);
@@ -117,13 +118,31 @@ export async function handleAdmin(request, env, url) {
     const result = await env.DB.prepare(`
       SELECT u.id, u.email, u.full_name, u.country_of_residence, u.role,
              u.email_verified_at, u.created_at,
-             m.status AS membership_status, m.membership_type, m.starts_at AS membership_starts_at
+             m.status AS membership_status, m.membership_type, m.starts_at AS membership_starts_at,
+             m.ends_at AS membership_ends_at,
+             p.status AS payment_status, p.verified_at AS payment_verified_at,
+             p.amount_minor AS payment_amount_minor, p.currency AS payment_currency
       FROM users u
       LEFT JOIN memberships m ON m.user_id = u.id
+      LEFT JOIN payments p ON p.id = m.payment_id AND p.user_id = m.user_id
       ORDER BY u.created_at DESC LIMIT ? OFFSET ?
     `).bind(limitValue + 1, offsetValue).all();
     const rows = result.results || [];
     const hasMore = rows.length > limitValue;
+    const now = new Date();
+    for (const row of rows) {
+      // The stored membership status alone is not proof of a paid subscription. The label
+      // shown to administrators comes from the same decision that grants student access:
+      // membership status, verified successful payment at the plan price, refunds and expiry.
+      row.membership_entitlement = describeEntitlement(row.membership_status ? {
+        membership_type: row.membership_type, status: row.membership_status,
+        starts_at: row.membership_starts_at, ends_at: row.membership_ends_at,
+        payment_status: row.payment_status, payment_verified_at: row.payment_verified_at,
+        amount_minor: row.payment_amount_minor, currency: row.payment_currency
+      } : null, now);
+      row.payment_verified = Boolean(row.payment_verified_at);
+      delete row.payment_verified_at;
+    }
     return json({ users: hasMore ? rows.slice(0, limitValue) : rows,
       count: Math.min(rows.length, limitValue), limit: limitValue, offset: offsetValue, has_more: hasMore });
   }

@@ -20,7 +20,7 @@ const verifiedScholarship = {
   }
 };
 
-test("verified lifetime member sees full scholarship information and official source link", async ({ page }) => {
+test("active Premium member sees full scholarship information and official source link", async ({ page }) => {
   await page.route(`${API}/api/scholarships/verified-test-1`, route =>
     route.fulfill({
       status: 200,
@@ -43,25 +43,40 @@ test("verified lifetime member sees full scholarship information and official so
   await expect(page.locator("#official-link")).toHaveAttribute("rel", "noopener noreferrer");
 });
 
-test("free visitor sees an unlock notice and never receives the institution name", async ({ page }) => {
+test("free visitor opens an individual listing with public details and no protected information", async ({ page }) => {
   await page.route(`${API}/api/scholarships/verified-test-1`, route =>
     route.fulfill({
-      status: 402,
+      status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        error: "Join as a verified lifetime member to reveal the school, scholarship title and full opportunity details.",
-        code: "PREMIUM_MEMBERSHIP_REQUIRED"
+        access: "public",
+        locked_fields: ["provider", "funding_details", "official_url", "source_checked_at"],
+        scholarship: {
+          id: "verified-test-1", title: "African Excellence Graduate Scholarship", destination_country: "Canada",
+          study_levels: JSON.stringify(["Masters", "PhD"]), subject_areas: JSON.stringify(["Computer Science"]),
+          funding_type: "fully_funded", eligibility_summary: "Applicants must meet the university admission requirements.",
+          application_deadline: "2027-04-30", availability: "open", verification_status: "verified"
+        }
       })
     })
   );
   await page.goto("/scholarship.html?id=verified-test-1");
-  await expect(page.getByRole("heading", { name: "Unlock school and scholarship details" })).toBeVisible();
-  await expect(page.locator("#provider")).toContainText("Verified lifetime membership required");
-  await expect(page.locator("#description")).toContainText("number of verified opportunities");
-  await expect(page.locator("#provider")).not.toContainText("Example International University");
+  await expect(page.getByRole("heading", { name: "African Excellence Graduate Scholarship" })).toBeVisible();
+  await expect(page.locator("#provider")).toHaveText("School or provider name: Premium members only");
+  await expect(page.locator("#facts")).toContainText("Canada");
+  await expect(page.locator("#facts")).toContainText("Open for applications");
+  await expect(page.locator("#eligibility")).toContainText("admission requirements");
+  await expect(page.locator("#funding")).toContainText("Available to Premium members");
+  await expect(page.locator("#upgrade-note")).toContainText("USD $3 per month");
+  await expect(page.locator("#upgrade-note")).toContainText("USD $20 per year");
   await expect(page.locator(".side").getByRole("link", { name: "Register / sign in" })).toHaveAttribute("href", "account.html?mode=register#register-form");
   await expect(page.locator("#official-link")).toBeHidden();
- });
+  await expect(page.locator("#save-button")).toBeHidden();
+  // Nothing protected is present anywhere in the page, visible or hidden.
+  const html = await page.content();
+  expect(html).not.toContain("Example International University");
+  expect(html).not.toContain("university.example");
+});
 
 test("scholarship detail gives a helpful message when no identifier is supplied", async ({ page }) => {
   await page.goto("/scholarship.html");

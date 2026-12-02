@@ -2,16 +2,16 @@
 
 **Status:** Draft for jurisdiction-specific legal review before publication  
 **Product:** Fund Africa Scholars  
-**Price:** USD $2 per month or USD $12 per year
+**Price:** USD $3 per month or USD $20 per year
 
 ## 1. Membership price and duration
-Membership is offered at USD $2 per month or USD $12 per year. These are recurring membership plans, not lifetime access. The final renewal, cancellation, grace-period and expiry rules must be confirmed by the operator and reviewed for applicable consumer law before checkout is enabled. The payment provider may display or settle an equivalent amount in another supported currency; any conversion, taxes or provider fees must be disclosed at checkout before the customer confirms payment.
+Membership is offered at USD $3 per month or USD $20 per year. The Monthly Plan gives Premium access for one month and the Annual Plan for one year; both plans include the same benefits. A lifetime plan is not offered. Each membership ends on its expiry date and does not renew automatically at present. Any future renewal, cancellation, grace-period and expiry rules must be confirmed by the operator and reviewed for applicable consumer law before checkout is enabled. The payment provider may display or settle an equivalent amount in another supported currency; any conversion, taxes or provider fees must be disclosed at checkout before the customer confirms payment.
 
 ## 2. Free access
-Visitors may browse, search and view the number of verified opportunities available in each destination country without paying. School/university identities, individual scholarship titles, full opportunity details and official application links are reserved for verified lifetime members.
+Visitors and registered free students may browse, search and open individual published, verified scholarship listings without paying. A free listing shows the scholarship title, destination country, study levels, subject areas, funding category, general eligibility summary, application deadline and availability status. School/university or provider identities, full funding details, source information and official application links are reserved for active Premium members.
 
-## 3. Lifetime member features
-After the platform verifies a successful payment and activates the account, active members receive:
+## 3. Premium member features
+After the platform verifies a successful payment and activates the account, members receive the following until their plan expiry date, on either plan:
 - Reveal school, university and scholarship identities, full opportunity details and official application links.
 - Save/bookmark scholarships.
 - Application tracking.

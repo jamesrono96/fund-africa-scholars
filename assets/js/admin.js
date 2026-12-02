@@ -7,11 +7,30 @@ const loginPanel=$("login-panel"),adminPanel=$("admin-panel"),form=$("scholarshi
 let records=[];
 let usersOffset=0,auditOffset=0;
 const pageSize=25;
+function membershipText(u){
+ // The server decides entitlement (payment verified, not refunded, not expired); this only words it.
+ const e=u.membership_entitlement;
+ if(!u.membership_status)return "No membership";
+ const names={monthly:"Monthly Premium",annual:"Annual Premium",lifetime:"Lifetime (legacy, no longer offered)"};
+ const plan=names[u.membership_type]||("Unrecognised plan: "+u.membership_type);
+ const day=String((e&&e.expires_at)||u.membership_ends_at||"").slice(0,10);
+ if(!e)return plan+" · Unverified · entitlement could not be confirmed";
+ switch(e.state){
+  case "active":return plan+" · Active · paid and verified · expires "+day;
+  case "active_legacy":return plan+" · Active · paid and verified · no expiry";
+  case "expired":return plan+" · Inactive · expired"+(day?" "+day:"");
+  case "not_started":return plan+" · Inactive · term has not started";
+  case "refunded":return plan+" · Inactive · payment refunded";
+  case "revoked":return plan+" · Inactive · revoked";
+  case "unverified":return plan+" · Unverified · no verified payment at the plan price"+(u.payment_status?" (payment "+u.payment_status+")":"");
+  default:return plan+" · Inactive · entitlement could not be confirmed";
+ }
+}
 function renderUsers(data){
  const body=$("admin-users");body.replaceChildren();
  for(const u of data.users||[]){
   const tr=document.createElement("tr");
-  tr.append(cell((u.full_name||"Unnamed student")+" · "+u.email),cell(u.country_of_residence),cell(u.role),cell(u.email_verified_at?"Verified":"Not verified"),cell(u.membership_status?(u.membership_type+" · "+u.membership_status):"No membership"),cell(u.created_at));
+  tr.append(cell((u.full_name||"Unnamed student")+" · "+u.email),cell(u.country_of_residence),cell(u.role),cell(u.email_verified_at?"Verified":"Not verified"),cell(membershipText(u)),cell(u.created_at));
   body.append(tr);
  }
  if(!body.children.length){const tr=document.createElement("tr"),td=cell("No student accounts found.");td.colSpan=6;tr.append(td);body.append(tr);}
