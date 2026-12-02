@@ -1,4 +1,4 @@
-/* Public verified scholarship directory. */
+/* Public directory of owner-accepted scholarship opportunities. */
 (() => {
 "use strict";
 const API_BASE=window.FAS_API_BASE||"https://api.fundafricascholars.com";
@@ -17,7 +17,7 @@ function node(tag,text,className){const el=document.createElement(tag);if(text!=
 function safeArray(value){try{const parsed=JSON.parse(value||"[]");return Array.isArray(parsed)?parsed:[];}catch{return [];}}
 function render(items, rootId="results", countId="count"){
  const root=$(rootId);root.replaceChildren();if(countId)$(countId).textContent=items.length+" opportunities";
- if(!items.length){root.append(node("div","No verified scholarships match these filters yet. Try another search later.","empty"));return;}
+ if(!items.length){root.append(node("div","No published scholarships match these filters yet. Try another search later.","empty"));return;}
  for(const item of items){
   const card=node("article",undefined,"card");
   card.append(node("span",item.funding_type.replaceAll("_"," "),"tag"));
@@ -35,9 +35,10 @@ function render(items, rootId="results", countId="count"){
   const funding=node("div");funding.append(node("strong","FUNDING"),document.createTextNode(item.funding_details||item.funding_type.replaceAll("_"," ")));
   meta.append(destination,level,deadline,funding);card.append(meta);
   card.append(node("p",item.eligibility_summary,"summary"));
+  if(item.verification_status!=="verified")card.append(node("p","Please confirm current deadlines, eligibility and conditions directly with the official provider. This listing has been accepted for publication but has not been independently verified.","notice"));
   const foot=node("div",undefined,"cardfoot");
   const link=node("a","Official application ↗","official");link.href=item.official_url;link.target="_blank";link.rel="noopener noreferrer";
-  const checked=node("span","Source checked: "+(item.source_checked_at||"not recorded"),"checked");
+  const checked=node("span",(item.verification_status==="verified"?"Verified source · ":"Owner accepted · official details to confirm · ")+(item.source_checked_at||"source date not recorded"),"checked");
   const tools=node("div",undefined,"compare-tools");
   const compare=node("button",comparison.has(String(item.id))?"Added to compare":"Compare","compare-toggle");
   compare.type="button";compare.setAttribute("aria-pressed",String(comparison.has(String(item.id))));
