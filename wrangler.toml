@@ -28,5 +28,5 @@ custom_domain = true
 
 # Workers AI is used only to prepare evidence-backed review suggestions.
 # It never verifies or publishes scholarships.
-[[ai]]
+[ai]
 binding = "AI"
