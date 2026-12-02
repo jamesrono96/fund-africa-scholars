@@ -73,7 +73,7 @@ async function scanSource(source, env, adminId) {
   await db.prepare("INSERT INTO discovery_runs (id,source_id,status,started_at,created_by) VALUES (?,?,'running',CURRENT_TIMESTAMP,?)").bind(runId,source.id,adminId).run();
   try {
     const pageUrl=httpsUrl(source.source_url);
-    if(!pageUrl || pageUrl.hostname.toLowerCase().replace(/^www\\./,"")!==source.official_domain.toLowerCase().replace(/^www\\./,"")) throw new Error("Registered source URL no longer matches its official domain.");
+    if(!pageUrl || pageUrl.hostname.toLowerCase().replace(/^www\./,"")!==source.official_domain.toLowerCase().replace(/^www\./,"")) throw new Error("Registered source URL no longer matches its official domain.");
     const response=await fetch(pageUrl.href,{method:"GET",redirect:"manual",headers:{"Accept":"text/html,application/xhtml+xml","User-Agent":"FundAfricaScholarsSourceChecker/1.0 (manual admin-triggered check)"}});
     if(response.status>=300 && response.status<400) throw new Error("Source redirected. Update the registered URL after verifying the official destination.");
     if(!response.ok) throw new Error("Official source returned HTTP "+response.status+".");
@@ -91,7 +91,7 @@ async function scanSource(source, env, adminId) {
       if(!title || title.length<5 || title.length>180 || !keywords.test(title)) continue;
       let candidateUrl;
       try{candidateUrl=new URL(hrefMatch[2],pageUrl);}catch{skipped++;continue;}
-      if(candidateUrl.protocol!=="https:" || candidateUrl.hostname.toLowerCase().replace(/^www\\./,"")!==source.official_domain.toLowerCase().replace(/^www\\./,"") || candidateUrl.username || candidateUrl.password){skipped++;continue;}
+      if(candidateUrl.protocol!=="https:" || candidateUrl.hostname.toLowerCase().replace(/^www\./,"")!==source.official_domain.toLowerCase().replace(/^www\./,"") || candidateUrl.username || candidateUrl.password){skipped++;continue;}
       candidateUrl.hash="";
       const normalized=candidateUrl.origin.toLowerCase()+candidateUrl.pathname.replace(/\/$/,"").toLowerCase();
       const id=crypto.randomUUID(), fingerprint=await sha256([title.toLowerCase(),source.name.toLowerCase()].join("|"));
@@ -333,7 +333,7 @@ export async function handleDiscovery(request, env, url) {
     const b = parsed.body;
     const name = clean(b.name, 160, true), domain = clean(b.official_domain, 253, true), sourceUrl = clean(b.source_url, 2048, true);
     const parsedUrl = sourceUrl && httpsUrl(sourceUrl);
-    if (!name || !domain || !parsedUrl || parsedUrl.hostname.toLowerCase() !== domain.toLowerCase().replace(/^www\./, "")) return json({ error: "Provide a name, domain and HTTPS source URL on that same official domain." }, 400);
+    if (!name || !domain || !parsedUrl || parsedUrl.hostname.toLowerCase().replace(/^www\./, "") !== domain.toLowerCase().replace(/^www\./, "")) return json({ error: "Provide a name, domain and HTTPS source URL on that same official domain." }, 400);
     const type = b.source_type || "university";
     const frequency = Number(b.check_frequency_days ?? 14);
     if (!SOURCE_TYPES.has(type) || !Number.isInteger(frequency) || frequency < 1 || frequency > 180) return json({ error: "Invalid source type or check frequency." }, 400);
