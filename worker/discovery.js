@@ -67,12 +67,13 @@ async function limitedText(response, maxBytes = 900000) {
   for(const chunk of chunks){merged.set(chunk,offset);offset+=chunk.byteLength;}
   return new TextDecoder("utf-8",{fatal:false}).decode(merged);
 }
-async function scanSource(source, db, adminId) {
+async function scanSource(source, env, adminId) {
+  const db=env.DB;
   const runId=crypto.randomUUID();
   await db.prepare("INSERT INTO discovery_runs (id,source_id,status,started_at,created_by) VALUES (?,?,'running',CURRENT_TIMESTAMP,?)").bind(runId,source.id,adminId).run();
   try {
     const pageUrl=httpsUrl(source.source_url);
-    if(!pageUrl || pageUrl.hostname.toLowerCase().replace(/^www\\./,"")!==source.official_domain.toLowerCase().replace(/^www\\./,"")) throw new Error("Registered source URL no longer matches its official domain.");
+    if(!pageUrl || pageUrl.hostname.toLowerCase().replace(/^www\./,"")!==source.official_domain.toLowerCase().replace(/^www\./,"")) throw new Error("Registered source URL no longer matches its official domain.");
     const response=await fetch(pageUrl.href,{method:"GET",redirect:"manual",headers:{"Accept":"text/html,application/xhtml+xml","User-Agent":"FundAfricaScholarsSourceChecker/1.0 (manual admin-triggered check)"}});
     if(response.status>=300 && response.status<400) throw new Error("Source redirected. Update the registered URL after verifying the official destination.");
     if(!response.ok) throw new Error("Official source returned HTTP "+response.status+".");
@@ -82,6 +83,7 @@ async function scanSource(source, db, adminId) {
     const anchors=html.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi)||[];
     const keywords=/scholarship|fellowship|studentship|financial aid|funding opportunity|grant for students|bursary/i;
     let found=0,duplicates=0,skipped=0;
+    const candidateIds=[];
     for(const anchor of anchors.slice(0,3000)){
       const hrefMatch=anchor.match(/\bhref\s*=\s*(["'])(.*?)\1/i);
       if(!hrefMatch) continue;
@@ -89,7 +91,7 @@ async function scanSource(source, db, adminId) {
       if(!title || title.length<5 || title.length>180 || !keywords.test(title)) continue;
       let candidateUrl;
       try{candidateUrl=new URL(hrefMatch[2],pageUrl);}catch{skipped++;continue;}
-      if(candidateUrl.protocol!=="https:" || candidateUrl.hostname.toLowerCase().replace(/^www\\./,"")!==source.official_domain.toLowerCase().replace(/^www\\./,"") || candidateUrl.username || candidateUrl.password){skipped++;continue;}
+      if(candidateUrl.protocol!=="https:" || candidateUrl.hostname.toLowerCase().replace(/^www\./,"")!==source.official_domain.toLowerCase().replace(/^www\./,"") || candidateUrl.username || candidateUrl.password){skipped++;continue;}
       candidateUrl.hash="";
       const normalized=candidateUrl.origin.toLowerCase()+candidateUrl.pathname.replace(/\/$/,"").toLowerCase();
       const id=crypto.randomUUID(), fingerprint=await sha256([title.toLowerCase(),source.name.toLowerCase()].join("|"));
@@ -97,12 +99,23 @@ async function scanSource(source, db, adminId) {
         await db.prepare("INSERT INTO scholarship_candidates (id,source_id,discovery_run_id,title,provider,destination_country,official_url,normalized_url,content_fingerprint,summary,extracted_data_json,review_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending')")
           .bind(id,source.id,runId,title,source.name,source.country,candidateUrl.href,normalized,fingerprint,"Link title found on registered official source page.",JSON.stringify({discovery_method:"same_domain_anchor_keyword_scan",requires_human_verification:true})).run();
         found++;
+        candidateIds.push(id);
       }catch{duplicates++;}
     }
     await db.prepare("UPDATE discovery_runs SET status='completed',completed_at=CURRENT_TIMESTAMP,candidates_found=? WHERE id=?").bind(found,runId).run();
     await db.prepare("UPDATE scholarship_sources SET last_checked_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(source.id).run();
-    await audit(db,adminId,"discovery.source_scanned","scholarship_source",source.id,{run_id:runId,candidates_found:found,duplicates,skipped});
-    return {run_id:runId,status:"completed",candidates_found:found,duplicates,skipped};
+    let aiProcessed=0,aiFailed=0;
+    if(env.AI && typeof env.AI.run==="function"){
+      for(const candidateId of candidateIds){
+        try{
+          const result=await aiExtractCandidate(candidateId,env,adminId);
+          if(result && !result.error) aiProcessed++;
+          else aiFailed++;
+        }catch{aiFailed++;}
+      }
+    }
+    await audit(db,adminId,"discovery.source_scanned","scholarship_source",source.id,{run_id:runId,candidates_found:found,duplicates,skipped,ai_processed:aiProcessed,ai_failed:aiFailed});
+    return {run_id:runId,status:"completed",candidates_found:found,duplicates,skipped,ai_processed:aiProcessed,ai_failed:aiFailed,ai_available:Boolean(env.AI && typeof env.AI.run==="function")};
   }catch(error){
     await db.prepare("UPDATE discovery_runs SET status='failed',completed_at=CURRENT_TIMESTAMP,error_summary=? WHERE id=?").bind(String(error.message||"Scan failed").slice(0,500),runId).run();
     await audit(db,adminId,"discovery.source_scan_failed","scholarship_source",source.id,{run_id:runId});
@@ -259,7 +272,7 @@ export async function runScheduledDiscovery(env, limit = 5) {
   `).bind(safeLimit).all();
   const results = [];
   for (const source of due.results || []) {
-    results.push({ source: source.name, ...(await scanSource(source, env.DB, null)) });
+    results.push({ source: source.name, ...(await scanSource(source, env, null)) });
   }
   return { checked: results.length, results };
 }
@@ -275,7 +288,7 @@ export async function handleDiscovery(request, env, url) {
   if(scanMatch && request.method==="POST"){
     const source=await env.DB.prepare("SELECT id,name,official_domain,source_url,country,is_active FROM scholarship_sources WHERE id=?").bind(scanMatch[1]).first();
     if(!source || !source.is_active) return json({error:"Active registered source not found."},404);
-    const result=await scanSource(source,env.DB,admin.id);
+    const result=await scanSource(source,env,admin.id);
     return json(result,result.status==="completed"?200:502);
   }
   if(url.pathname==="/api/admin/discovery/summary" && request.method==="GET"){
@@ -320,7 +333,7 @@ export async function handleDiscovery(request, env, url) {
     const b = parsed.body;
     const name = clean(b.name, 160, true), domain = clean(b.official_domain, 253, true), sourceUrl = clean(b.source_url, 2048, true);
     const parsedUrl = sourceUrl && httpsUrl(sourceUrl);
-    if (!name || !domain || !parsedUrl || parsedUrl.hostname.toLowerCase() !== domain.toLowerCase().replace(/^www\./, "")) return json({ error: "Provide a name, domain and HTTPS source URL on that same official domain." }, 400);
+    if (!name || !domain || !parsedUrl || parsedUrl.hostname.toLowerCase().replace(/^www\./, "") !== domain.toLowerCase().replace(/^www\./, "")) return json({ error: "Provide a name, domain and HTTPS source URL on that same official domain." }, 400);
     const type = b.source_type || "university";
     const frequency = Number(b.check_frequency_days ?? 14);
     if (!SOURCE_TYPES.has(type) || !Number.isInteger(frequency) || frequency < 1 || frequency > 180) return json({ error: "Invalid source type or check frequency." }, 400);

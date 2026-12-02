@@ -67,3 +67,12 @@ Automated scans and optional AI extraction create leads and evidence suggestions
 - [ ] Assign a named reviewer and backup reviewer.
 - [ ] Agree on review cadence and how expired/changed records are handled.
 - [ ] Test the evidence checklist using synthetic records before real publication.
+
+
+## Automated AI-assisted candidate preparation
+
+The scheduled discovery Worker checks only active sources registered by an administrator. When a Workers AI binding named `AI` is available, each newly discovered candidate is also inspected automatically. The AI may suggest a summary, funding wording, study levels, eligibility and deadline text only when it can attach an exact quotation from the fetched official page. The system validates that each quotation appears in the fetched page before saving it.
+
+AI suggestions remain evidence for review, not verified facts. If AI is unavailable or returns invalid output, the candidate remains in the pending queue with its original official URL and discovery metadata. The scan reports the number of candidates prepared by AI and any extraction failures. It never accepts, verifies, creates a public scholarship draft, or publishes a candidate automatically.
+
+The development Worker must have the Workers AI binding enabled. Source registration and activation remain administrator-controlled; scheduled scans do not crawl the open internet or register new domains automatically.
