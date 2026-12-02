@@ -3,6 +3,13 @@ import { handleAdmin } from "./admin.js";
 import { handleStudent } from "./student.js";
 import { handleDiscovery, runScheduledDiscovery } from "./discovery.js";
 import { COUNTRY_DIAL_CODES } from "./countries.js";
+import { membershipFor, membershipRequiredBody, publicPlans, PAYMENTS_ENABLED } from "./membership.js";
+import { PUBLIC_SCHOLARSHIP_COLUMNS, PUBLIC_SCHOLARSHIP_FILTER, PROTECTED_SCHOLARSHIP_FIELDS, publicScholarship } from "./scholarship-fields.js";
+
+const PUBLIC_ACCESS_MESSAGE = "Free listing. Premium membership (USD $3 per month or USD $20 per year) unlocks the school or provider name, full funding details and the official application link. Payment activation is not available yet.";
+function publicAccessInfo() {
+  return { access: "public", locked_fields: [...PROTECTED_SCHOLARSHIP_FIELDS], plans: publicPlans(), payments_enabled: PAYMENTS_ENABLED, message: PUBLIC_ACCESS_MESSAGE };
+}
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -133,11 +140,10 @@ async function createSession(db, userId) {
   return token;
 }
 
-async function hasLifetimeMembership(request, db) {
+async function hasPremiumMembership(request, db) {
   const user = await currentUser(request, db);
   if (!user || !user.email_verified_at || user.role !== "student") return false;
-  const membership = await db.prepare("SELECT m.id FROM memberships m JOIN payments p ON p.id = m.payment_id AND p.user_id = m.user_id WHERE m.user_id = ? AND m.membership_type = 'lifetime' AND m.status = 'active' AND m.ends_at IS NULL AND p.status = 'succeeded' AND p.verified_at IS NOT NULL AND p.amount_minor = 500 AND p.currency = 'USD' LIMIT 1").bind(user.id).first();
-  return Boolean(membership);
+  return (await membershipFor(db, user.id)).active;
 }
 
 async function currentUser(request, db) {
@@ -532,11 +538,18 @@ export default {
       }
 
       if (url.pathname.startsWith("/api/scholarships/") && request.method === "GET") {
-        if (!(await hasLifetimeMembership(request, env.DB))) {
-          return json({ error: "Join as a verified lifetime member to reveal the school, scholarship title and full opportunity details.", code: "PREMIUM_MEMBERSHIP_REQUIRED", price: { amount_minor: 500, currency: "USD", term: "lifetime" } }, 402, cors);
-        }
         const scholarshipId = decodeURIComponent(url.pathname.slice("/api/scholarships/".length));
         if (!scholarshipId || scholarshipId.length > 80) return json({ error: "Invalid scholarship id." }, 400, cors);
+        if (!(await hasPremiumMembership(request, env.DB))) {
+          // Free visitors and free students: public-safe fields of verified listings only.
+          // Protected columns are not selected, so they cannot leave the database here.
+          const row = await env.DB.prepare(
+            "SELECT " + PUBLIC_SCHOLARSHIP_COLUMNS + " FROM scholarships WHERE id = ? AND " + PUBLIC_SCHOLARSHIP_FILTER + " LIMIT 1"
+          ).bind(scholarshipId).first();
+          return row
+            ? json({ ...publicAccessInfo(), scholarship: publicScholarship(row) }, 200, cors)
+            : json({ error: "Scholarship not found." }, 404, cors);
+        }
         const scholarship = await env.DB.prepare(`
           SELECT id, title, provider, destination_country, study_levels,
                  subject_areas, funding_type, funding_details, eligibility_summary,
@@ -545,7 +558,7 @@ export default {
           WHERE id = ? AND publication_status = 'published'
           LIMIT 1
         `).bind(scholarshipId).first();
-        return scholarship ? json({ scholarship }, 200, cors) : json({ error: "Scholarship not found." }, 404, cors);
+        return scholarship ? json({ access: "member", scholarship }, 200, cors) : json({ error: "Scholarship not found." }, 404, cors);
       }
 
       if (url.pathname === "/api/scholarships" && request.method === "GET") {
@@ -566,13 +579,15 @@ export default {
         if (filters.level && !allowedLevels.has(filters.level)) return json({ error: "Unsupported study level filter." }, 400, cors);
         if (filters.funding && !allowedFunding.has(filters.funding)) return json({ error: "Unsupported funding filter." }, 400, cors);
         if (filters.deadline && !allowedDeadlines.has(filters.deadline)) return json({ error: "Unsupported deadline filter." }, 400, cors);
-        let query = `
+        // Entitlement is decided first so the query for a free audience never touches protected columns.
+        const memberAccess = await hasPremiumMembership(request, env.DB);
+        let query = memberAccess ? `
           SELECT id, title, provider, destination_country, study_levels,
                  subject_areas, funding_type, funding_details, eligibility_summary,
-                 application_deadline, official_url, source_checked_at
+                 application_deadline, official_url, source_checked_at, verification_status
           FROM scholarships
           WHERE publication_status = 'published'
-        `;
+        ` : "SELECT " + PUBLIC_SCHOLARSHIP_COLUMNS + " FROM scholarships WHERE " + PUBLIC_SCHOLARSHIP_FILTER;
         const bindings = [];
         if (filters.country) { query += " AND destination_country LIKE ?"; bindings.push("%" + filters.country.slice(0, 100) + "%"); }
         if (filters.level) {
@@ -580,9 +595,15 @@ export default {
           bindings.push(filters.level);
         }
         if (filters.keyword) {
-          query += " AND (title LIKE ? OR provider LIKE ? OR eligibility_summary LIKE ? OR EXISTS (SELECT 1 FROM json_each(scholarships.subject_areas) WHERE value LIKE ?))";
           const term = "%" + filters.keyword.slice(0, 80) + "%";
-          bindings.push(term, term, term, term);
+          if (memberAccess) {
+            query += " AND (title LIKE ? OR provider LIKE ? OR eligibility_summary LIKE ? OR EXISTS (SELECT 1 FROM json_each(scholarships.subject_areas) WHERE value LIKE ?))";
+            bindings.push(term, term, term, term);
+          } else {
+            // Free searches match public fields only, so results cannot be used to guess a hidden provider name.
+            query += " AND (title LIKE ? OR eligibility_summary LIKE ? OR EXISTS (SELECT 1 FROM json_each(scholarships.subject_areas) WHERE value LIKE ?))";
+            bindings.push(term, term, term);
+          }
         }
         if (filters.subject) {
           query += " AND EXISTS (SELECT 1 FROM json_each(scholarships.subject_areas) WHERE value LIKE ?)";
@@ -597,31 +618,17 @@ export default {
         if (filters.deadline === "closing_30") query += " AND application_deadline BETWEEN date('now') AND date('now', '+30 days')";
         if (filters.deadline === "expired") query += " AND application_deadline < date('now')";
         if (filters.deadline === "not_listed") query += " AND application_deadline IS NULL";
-        const memberAccess = await hasLifetimeMembership(request, env.DB);
-        if (!memberAccess) {
-          const fromIndex = query.indexOf("FROM scholarships");
-          const countQuery = "SELECT destination_country, COUNT(*) AS opportunity_count " +
-            query.slice(fromIndex).replace(/\\s*ORDER BY application_deadline IS NULL, application_deadline ASC LIMIT \\? OFFSET \\?$/i, "") +
-            " GROUP BY destination_country ORDER BY destination_country ASC";
-          const counts = await env.DB.prepare(countQuery).bind(...bindings).all();
-          const countries = (counts.results || []).map(row => ({
-            destination_country: row.destination_country,
-            opportunity_count: Number(row.opportunity_count) || 0
-          }));
-          return json({
-            access: "country_counts",
-            countries,
-            total_opportunities: countries.reduce((sum, row) => sum + row.opportunity_count, 0),
-            message: "Free preview shows opportunity counts by destination. Verified lifetime membership reveals institution names and full scholarship details."
-          }, 200, cors);
-        }
-        query += " ORDER BY application_deadline IS NULL, application_deadline ASC LIMIT ? OFFSET ?";
+        query += " ORDER BY application_deadline IS NULL, application_deadline ASC, id ASC LIMIT ? OFFSET ?";
         bindings.push(limit + 1, offset);
         const result = await env.DB.prepare(query).bind(...bindings).all();
         const rows = result.results || [];
         const hasMore = rows.length > limit;
-        const scholarships = hasMore ? rows.slice(0, limit) : rows;
-        return json({ access: "member", scholarships, count: scholarships.length, limit, offset, has_more: hasMore }, 200, cors);
+        const page = hasMore ? rows.slice(0, limit) : rows;
+        if (!memberAccess) {
+          const scholarships = page.map(row => publicScholarship(row));
+          return json({ ...publicAccessInfo(), scholarships, count: scholarships.length, limit, offset, has_more: hasMore }, 200, cors);
+        }
+        return json({ access: "member", scholarships: page, count: page.length, limit, offset, has_more: hasMore }, 200, cors);
       }
       return json({ error: "Not found." }, 404, cors);
     } catch (error) {

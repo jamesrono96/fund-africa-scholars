@@ -260,22 +260,39 @@
       $("welcome").textContent = "Welcome, " + me.user.full_name.split(" ")[0];
       $("profile-line").textContent = me.user.email + (me.user.country_of_residence ? " · " + me.user.country_of_residence : "");
       const [membership] = await Promise.all([api("/api/student/membership"), loadProfile()]);
-      const member = Boolean(membership.membership && membership.membership.active);
+      const plan = membership.membership || {};
+      const member = Boolean(plan.active);
+      const PRICES = "USD $3 per month or USD $20 per year";
+      const planName = plan.plan_label || "Premium membership";
+      const expiry = plan.expires_at ? new Date(plan.expires_at) : null;
+      const expiryText = expiry && !Number.isNaN(expiry.getTime())
+        ? expiry.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+        : "";
       const banner = $("membership-panel");
       if (banner) {
         banner.classList.remove("hidden");
-        banner.querySelector("[data-membership-title]").textContent = member
-          ? "Lifetime membership active"
-          : "Unlock all five premium student tools";
-        banner.querySelector("[data-membership-copy]").textContent = member
-          ? "Your USD $5 lifetime membership is active. All five premium features are enabled for your account."
-          : "Scholarship browsing is free. A one-time USD $5 lifetime membership will unlock saved scholarships, application tracking, deadline watch, private notes and personalised recommendations. Payments are not available yet.";
+        let title, copy;
+        if (member && plan.type === "lifetime") {
+          title = "Current plan: Lifetime membership (legacy)";
+          copy = "Your existing lifetime membership remains active and has no expiry date. All five premium features are enabled for your account.";
+        } else if (member) {
+          title = "Current plan: " + planName;
+          copy = "Your plan is active until " + expiryText + ". All five premium features are enabled for your account. Plans do not renew automatically.";
+        } else if (plan.status === "expired") {
+          title = "Your " + planName + " plan has expired";
+          copy = "Your plan expired on " + expiryText + ". Scholarship browsing is still free. Premium plans are " + PRICES + ". Payments are not available yet.";
+        } else {
+          title = "Current plan: Free";
+          copy = "Scholarship browsing is free. Premium (" + PRICES + ", same benefits on both plans) unlocks full scholarship details, official application links, saved scholarships, application tracking, deadline watch, private notes and personalised recommendations. Payments are not available yet.";
+        }
+        banner.querySelector("[data-membership-title]").textContent = title;
+        banner.querySelector("[data-membership-copy]").textContent = copy;
       }
       if (member) {
         await Promise.all([loadSaved(), loadApplications()]);
-        message("Your lifetime member workspace is ready.");
+        message("Your Premium member workspace is ready.");
       } else {
-        const locked = "This feature is included with the USD $5 lifetime membership. Payment activation is not available yet.";
+        const locked = "This feature is included with Premium membership (" + PRICES + "). Payment activation is not available yet.";
         for (const id of ["saved-list", "apps-list", "deadline-list"]) {
           const root = $(id);
           root.replaceChildren(node("p", "empty", locked));
@@ -285,7 +302,7 @@
         $("saved-tab").setAttribute("aria-disabled", "true");
         $("apps-tab").setAttribute("aria-disabled", "true");
         showTab("profile");
-        message("Your profile is available. Premium tools will unlock after verified lifetime membership.", false);
+        message("Your profile is available. Premium tools will unlock with an active Premium membership.", false);
       }
       showTab(member ? activeTab : "profile");
     } catch (error) {

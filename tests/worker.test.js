@@ -228,30 +228,29 @@ test("source updates reject unsupported fields and invalid check intervals", asy
   }
 });
 
-test("free public scholarship search reveals only opportunity counts by country", async () => {
+test("free public scholarship search lists verified opportunities with public-safe columns only", async () => {
   const db = new MockD1();
-  const response = await worker.fetch(request("/api/scholarships?limit=10"), { DB: db });
+  const response = await worker.fetch(request("/api/scholarships?limit=10&q=oxford"), { DB: db });
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.equal(data.access, "country_counts");
-  assert.deepEqual(data.countries, []);
-  assert.equal(data.total_opportunities, 0);
-  assert.equal(Object.hasOwn(data, "scholarships"), false);
-  assert.ok(db.statements.at(-1).sql.includes("SELECT destination_country, COUNT(*) AS opportunity_count"));
-  assert.match(db.statements.at(-1).sql, /publication_status = 'published'/);
-  assert.doesNotMatch(db.statements.at(-1).sql, /verification_status = 'verified'/);
+  assert.equal(data.access, "public");
+  assert.deepEqual(data.scholarships, []);
+  assert.equal(data.payments_enabled, false);
+  const sql = db.statements.at(-1).sql;
+  assert.match(sql, /publication_status = 'published' AND verification_status = 'verified'/);
+  for (const column of ["provider", "official_url", "funding_details", "source_checked_at"]) assert.equal(sql.includes(column), false, column);
 });
 
-test("free users cannot retrieve a scholarship detail or institution identity", async () => {
+test("free users get a public listing query that never selects the provider or application link", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships/example-id"), { DB: db });
-  assert.equal(response.status, 402);
-  const data = await response.json();
-  assert.equal(data.code, "PREMIUM_MEMBERSHIP_REQUIRED");
-  assert.equal(db.statements.some(statement => statement.sql.includes("SELECT id, title, provider")), false);
+  assert.equal(response.status, 404);
+  const sql = db.statements.at(-1).sql;
+  assert.match(sql, /verification_status = 'verified'/);
+  for (const column of ["provider", "official_url", "funding_details"]) assert.equal(sql.includes(column), false, column);
 });
 
-test("verified lifetime members can retrieve full scholarship details", async () => {
+test("active Premium members can retrieve full scholarship details", async () => {
   class MemberDB extends MockD1 {
     prepare(sql) {
       const prepared = {
@@ -260,7 +259,11 @@ test("verified lifetime members can retrieve full scholarship details", async ()
           if (sql.includes("FROM sessions") && sql.includes("JOIN users")) return {
             id: "member-1", role: "student", email_verified_at: "2026-11-29T00:00:00.000Z"
           };
-          if (sql.includes("FROM memberships m")) return { id: "membership-1" };
+          if (sql.includes("FROM memberships m")) return {
+            id: "membership-1", membership_type: "monthly", status: "active",
+            starts_at: new Date(Date.now() - 86400000).toISOString(), ends_at: new Date(Date.now() + 86400000).toISOString(),
+            payment_status: "succeeded", payment_verified_at: "2026-11-29T00:00:00.000Z", amount_minor: 300, currency: "USD"
+          };
           if (sql.includes("SELECT id, title, provider")) return {
             id: "scholarship-1", title: "Test Scholarship", provider: "Example University"
           };
@@ -380,7 +383,9 @@ class StudentMockD1 extends MockD1 {
         if (sql.includes("FROM scholarships WHERE id =")) return null;
         if (sql.includes("FROM applications WHERE id = ? AND user_id = ?")) return null;
         if (sql.includes("FROM memberships m")) return {
-          id: "lifetime-membership-1", starts_at: "2026-11-28 00:00:00"
+          id: "annual-membership-1", membership_type: "annual", status: "active",
+          starts_at: "2026-11-28 00:00:00", ends_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+          payment_status: "succeeded", payment_verified_at: "2026-11-28 00:00:00", amount_minor: 2000, currency: "USD"
         };
         return null;
       },
@@ -391,7 +396,7 @@ class StudentMockD1 extends MockD1 {
   }
 }
 
-test("student membership status is active only when a verified USD 5 lifetime payment exists", async () => {
+test("student membership status shows the current plan and its expiry date", async () => {
   const db = new StudentMockD1();
   const response = await worker.fetch(studentRequest("/api/student/membership", "GET"), {
     DB: db, APP_ORIGIN: "https://app.example.test"
@@ -399,20 +404,22 @@ test("student membership status is active only when a verified USD 5 lifetime pa
   assert.equal(response.status, 200);
   const data = await response.json();
   assert.equal(data.membership.active, true);
-  assert.equal(data.membership.type, "lifetime");
+  assert.equal(data.membership.type, "annual");
+  assert.equal(data.membership.plan_label, "Annual Premium");
+  assert.ok(Date.parse(data.membership.expires_at) > Date.now());
+  assert.equal(data.membership.auto_renews, false);
+  assert.equal(data.payments_enabled, false);
+  assert.deepEqual(data.plans.map(plan => [plan.type, plan.amount_minor, plan.currency]),
+    [["monthly", 300, "USD"], ["annual", 2000, "USD"]]);
   assert.deepEqual(data.premium_features, [
     "saved_scholarships", "application_tracker", "deadline_watch",
     "private_application_notes", "personalised_recommendations"
   ]);
   const query = db.statements.find(item => item.sql.includes("FROM memberships m"));
-  assert.ok(query.sql.includes("p.status = 'succeeded'"));
-  assert.ok(query.sql.includes("p.verified_at IS NOT NULL"));
-  assert.ok(query.sql.includes("p.amount_minor = 500"));
-  assert.ok(query.sql.includes("p.currency = 'USD'"));
   assert.deepEqual(query.values, ["student-1"]);
 });
 
-test("unpaid student membership endpoint returns inactive lifetime entitlement", async () => {
+test("unpaid student membership endpoint returns no active plan", async () => {
   class UnpaidStudentDB extends StudentMockD1 {
     prepare(sql) {
       const prepared = super.prepare(sql);
@@ -431,7 +438,10 @@ test("unpaid student membership endpoint returns inactive lifetime entitlement",
   });
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.deepEqual(data.membership, { active: false, type: null, starts_at: null });
+  assert.deepEqual(data.membership, {
+    active: false, status: "none", type: null, plan_label: null, legacy: false,
+    starts_at: null, expires_at: null, auto_renews: false
+  });
 });
 
 test("unpaid students cannot access premium endpoints", async () => {
@@ -465,7 +475,9 @@ test("unpaid students cannot access premium endpoints", async () => {
     assert.equal(response.status, 402, method + " " + path);
     const data = await response.json();
     assert.equal(data.code, "PREMIUM_MEMBERSHIP_REQUIRED");
-    assert.deepEqual(data.price, { amount_minor: 500, currency: "USD", term: "lifetime" });
+    assert.equal(Object.hasOwn(data, "price"), false);
+    assert.deepEqual(data.plans.map(plan => [plan.type, plan.amount_minor, plan.currency, plan.term]),
+      [["monthly", 300, "USD", "month"], ["annual", 2000, "USD", "year"]]);
     assert.equal(db.statements.some(item => /^(INSERT|UPDATE|DELETE)/i.test(item.sql.trim())), false);
   }
 });
@@ -726,15 +738,15 @@ test("public scholarship summary exposes full and partial totals for published r
   assert.match(db.statements[0].sql, /'partially_funded', 'tuition_only', 'stipend'/);
 });
 
-test("free scholarship count preview does not paginate individual institution records", async () => {
+test("free scholarship listings are paginated", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships?limit=20&offset=40"), { DB: db });
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.equal(data.access, "country_counts");
-  assert.deepEqual(data.countries, []);
-  assert.equal(data.total_opportunities, 0);
-  assert.doesNotMatch(db.statements.at(-1).sql, /LIMIT \\? OFFSET \\?/);
+  assert.equal(data.access, "public");
+  assert.equal(data.offset, 40);
+  assert.equal(data.has_more, false);
+  assert.deepEqual(db.statements.at(-1).values, [21, 40]);
 });
 
 test("public scholarship pagination rejects invalid offsets", async () => {

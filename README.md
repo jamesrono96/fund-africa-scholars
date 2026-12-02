@@ -12,7 +12,7 @@ A scholarship discovery and student-support platform focused on helping African 
 - Scholarship detail pages with official source links and verification dates
 - Student registration, login and profile management
 - Saved scholarships and application tracking
-- Owner-approved USD $2 monthly / USD $12 yearly membership: free scholarship browsing plus premium features during an active paid term (saved scholarships, application tracker, deadline watch/reminders, private notes and enhanced personalised recommendations); no voluntary refunds, subject to mandatory legal rights; payments are not integrated or activated
+- Owner-approved Premium membership with two plans that carry identical benefits: Monthly Plan USD $3 per month and Annual Plan USD $20 per year. Free students browse publicly available opportunities; active Premium members get protected scholarship information (full details and official application links) plus saved scholarships, application tracker, deadline watch/reminders, private notes and personalised recommendations. Payments are not integrated or activated
 - Admin dashboard for scholarships, users, memberships and moderation
 - Scholarship discovery and deadline-monitoring workflows with human review
 - Email notifications and referral features
@@ -68,9 +68,21 @@ Run browser tests with `npm run test:e2e`. See [transactional email setup](docs/
 The admin API includes a manual official-source registry and a candidate review queue. The development D1 schema and numbered migrations through `0008_field_review_follow_up.sql` have been applied successfully. Do not rerun the one-time schema workflow against this database. Discovery candidates are never published automatically; an administrator must verify and separately create/publish a scholarship. Daily scheduled checks are configured for active registered sources. They queue candidates for human review only and never verify or publish records automatically. AI extraction remains optional and requires a configured Workers AI binding. Email and push notifications are not implemented; the student dashboard currently provides an in-dashboard deadline watch for saved and tracked scholarships.
 
 
-### Monthly and yearly membership pricing
+### Monthly and annual membership pricing
 
-The owner-approved pricing is USD $2 per month or USD $12 per year for access to the five premium features during an active paid term: saved scholarships, application tracking, deadline watch/reminders, private application notes and personalised recommendations. Scholarship browsing, searching, scholarship details and official application links remain free. The student API entitlement logic still reflects the previous lifetime-payment model and must be updated and tested for monthly/yearly expiry and renewal before payments are enabled; client-side state must never grant access. The membership-status endpoint and free-student dashboard state are in place. No payment provider, checkout, webhook or live membership activation is integrated or enabled. Payment work remains blocked until the owner separately approves it. Deadline watch currently displays in-dashboard reminders; email and push notifications are not implemented.
+The owner-approved pricing (2 December 2026) is **USD $3 per month (Monthly Plan)** or **USD $20 per year (Annual Plan)**. Both plans provide exactly the same Premium benefits. The earlier USD $5 one-time lifetime plan and the earlier USD $2 / USD $12 prices are withdrawn and must not be advertised.
+
+- Free visitors and free students can browse and open individual published, verified scholarship listings. `worker/scholarship-fields.js` is the single definition of the public-safe fields (title, destination country, study levels, subject areas, funding category, eligibility summary, deadline, availability) and of the protected fields (provider, full funding details, official application link, source check date), which are never selected from the database for a free request. Free keyword search matches public fields only.
+- The administrator student directory reports each membership from the same server-side decision that grants access (membership status, verified successful payment at the plan price, refunds and expiry); a row that only says `active` is shown as unverified or inactive.
+- Protected scholarship information, including full scholarship details and official application links, plus saved scholarships, application tracking, deadline watch, private application notes and personalised recommendations, requires an active Premium membership.
+- Plans, prices and the entitlement decision live in one place: `worker/membership.js`. Access is decided on the server for every request from the `memberships` row and its verified payment. A `monthly` or `annual` membership is active only between `starts_at` and `ends_at`, with a succeeded, verified USD payment of the plan price; an expired, unpaid, revoked, refunded or unknown plan is refused. Client-side state never grants access.
+- `GET /api/student/membership` returns the student's current plan, status and expiry date, the two plans on offer and `payments_enabled: false`. The student dashboard shows the plan and expiry date; the administrator user list shows each student's plan, state and expiry date (read-only).
+- Existing records are preserved. Nothing converts, extends or removes an existing membership or payment. A lifetime membership that was legitimately granted earlier (verified USD $5 payment, no end date) keeps its access and is shown as a legacy plan; it is no longer offered.
+- No database structure change was needed: `memberships.membership_type` already accepts `monthly` and `annual`, and `memberships.ends_at` already stores the expiry date.
+- No payment provider, checkout, webhook, automatic renewal or membership-granting endpoint exists or is enabled. Before payments are approved, the remaining design work is: choosing the provider, a verified-payment grant flow that sets `ends_at`, and deciding how renewals are recorded (the table currently allows one membership row per student and one payment per membership, so renewal history needs an owner-approved schema change).
+
+Deadline watch currently displays in-dashboard reminders; email and push notifications are not implemented.
+
 
 ### Manual source checks
 

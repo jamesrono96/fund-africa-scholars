@@ -4,8 +4,8 @@ This checklist separates completed development work from provider setup, legal r
 
 ## Completed development foundations
 
-- [x] Public landing page, scholarship directory, country-level opportunity-count preview and accessible comparison of up to three member opportunities
-- [x] Free visitors receive only aggregated verified opportunity counts by destination; institution names, scholarship titles, individual details and official application links are returned only to active paid members
+- [x] Public landing page, scholarship directory, free individual listings of published, verified opportunities (public-safe fields only) and accessible comparison of up to three opportunities
+- [x] Free visitors and free students receive individual published, verified listings with public-safe fields only (title, destination, study levels, subjects, funding category, eligibility summary, deadline, availability); provider names, full funding details, source information and official application links are selected from the database and returned only for active Premium members
 - [x] Student registration/login foundation, profile, saved opportunities and application tracker
 - [x] Admin scholarship management, evidence-based verification gate, read-only user directory and audit viewer
 - [x] Official-source discovery queue with human approval; no automatic verification or publishing
@@ -57,12 +57,14 @@ Latest verified application commit: c096ff4e619370a272be9a7d5d4f7a57ca4bcec1. Th
 
 ## Approved membership policy
 
-- [x] USD $2 monthly / USD $12 yearly pricing is approved; recurring entitlement implementation remains pending
-- [x] Public scholarship browsing, searching, detail pages and official application links remain free
+- [x] USD $3 monthly / USD $20 annual pricing is approved (2 December 2026); a lifetime plan is not offered
+- [x] Free students can browse publicly available opportunities; full scholarship details and official application links are Premium-only
 - [x] All five premium features are included together for active paid members: saved scholarships, application tracker, deadline watch/reminders, private application notes and enhanced personalised recommendations
-- [x] Server-side premium entitlement checks require a succeeded, verified USD $5 lifetime payment record
+- [x] Server-side premium entitlement checks require an unexpired monthly (USD $3) or annual (USD $20) membership backed by a succeeded, verified payment; previously granted lifetime memberships are preserved, not converted
+- [x] Student dashboard and membership-status API show the current plan and expiry date
+- [ ] Payment provider, verified grant flow and renewal recording approved by the owner (not started; payments disabled)
 - [x] Membership-status API and free-versus-member dashboard messaging implemented
-- [x] Regression tests cover unpaid premium reads and mutations
+- [x] Regression tests cover unpaid premium reads and mutations, plan prices, expiry and preserved legacy memberships against real SQL (`tests/membership.test.js`)
 - [ ] Complete live development Worker/D1 premium-gating tests for unpaid and synthetic entitled accounts
 - [ ] Publish membership, support and no-voluntary-refund terms after legal review
 

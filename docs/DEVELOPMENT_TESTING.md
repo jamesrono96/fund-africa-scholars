@@ -57,7 +57,7 @@ Run in current Chrome, Firefox and Edge where available. Repeat key layout check
 
 ## API and security checks
 
-The automated Node test suite covers authentication origin checks, private endpoint authentication, per-user ownership, scholarship publication gates, evidence validation, bounded JSON bodies, logout origin validation, lifetime membership entitlement checks and blocked unpaid premium reads/mutations.
+The automated Node test suite covers authentication origin checks, private endpoint authentication, per-user ownership, scholarship publication gates, evidence validation, bounded JSON bodies, logout origin validation, monthly and annual membership entitlement and expiry checks (including real-SQL tests in `tests/membership.test.js`, which need Node 22.5 or newer for `node:sqlite`) and blocked unpaid premium reads/mutations.
 
 GitHub Actions checks the development website, Worker health, CORS, public scholarship API shape, development D1 identity/schema, live registration/login/session/logout, JavaScript syntax, dependency audit, Worker API tests, Playwright browser tests, SQLite migrations and CodeQL. These checks do not replace manual browser cookie/session testing or an independent security review.
 

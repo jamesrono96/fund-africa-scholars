@@ -41,7 +41,7 @@ The repository remains the development workspace. The development Worker and D1 
 
 ## Phase 4 — Membership and payments
 
-- [x] Server-side lifetime entitlement checks against a verified succeeded USD 5 payment record
+- [x] Server-side entitlement checks for Monthly (USD 3) and Annual (USD 20) plans with enforced expiry; previously granted lifetime memberships preserved
 - [x] Membership-status API and free-student dashboard gating
 - [x] Regression tests for unpaid premium reads and mutations
 - [ ] Owner separately approves payment integration
