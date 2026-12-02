@@ -18,7 +18,7 @@ APP_ORIGINS = "https://fundafricascholars.com,https://www.fundafricascholars.com
 
 [triggers]
 # Daily source checks run only for active sources registered by an administrator.
-crons = ["0 6 * * *"]
+crons = ["0 */6 * * *"]
 
 # Development API custom hostname. This attaches only the development Worker.
 [[routes]]
