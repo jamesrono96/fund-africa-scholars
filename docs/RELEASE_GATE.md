@@ -5,7 +5,7 @@ This checklist separates completed development work from provider setup, legal r
 ## Completed development foundations
 
 - [x] Public landing page, scholarship directory, country-level opportunity-count preview and accessible comparison of up to three member opportunities
-- [x] Free visitors receive only aggregated verified opportunity counts by destination; institution names, scholarship titles, individual details and official application links are returned only to verified lifetime members
+- [x] Free visitors receive only aggregated verified opportunity counts by destination; institution names, scholarship titles, individual details and official application links are returned only to active paid members
 - [x] Student registration/login foundation, profile, saved opportunities and application tracker
 - [x] Admin scholarship management, evidence-based verification gate, read-only user directory and audit viewer
 - [x] Official-source discovery queue with human approval; no automatic verification or publishing
@@ -57,9 +57,9 @@ Latest verified application commit: c096ff4e619370a272be9a7d5d4f7a57ca4bcec1. Th
 
 ## Approved membership policy
 
-- [x] USD $5 one-time payment grants lifetime membership (not recurring)
+- [x] USD $2 monthly / USD $12 yearly pricing is approved; recurring entitlement implementation remains pending
 - [x] Public scholarship browsing, searching, detail pages and official application links remain free
-- [x] All five premium features are included together for lifetime members: saved scholarships, application tracker, deadline watch/reminders, private application notes and enhanced personalised recommendations
+- [x] All five premium features are included together for active paid members: saved scholarships, application tracker, deadline watch/reminders, private application notes and enhanced personalised recommendations
 - [x] Server-side premium entitlement checks require a succeeded, verified USD $5 lifetime payment record
 - [x] Membership-status API and free-versus-member dashboard messaging implemented
 - [x] Regression tests cover unpaid premium reads and mutations

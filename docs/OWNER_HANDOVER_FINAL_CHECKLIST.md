@@ -18,9 +18,9 @@ The custom API hostname integration and admin-dashboard endpoint correction are 
 - Draft operational, release and source-verification documentation.
 
 ## 2. Owner-approved membership policy
-- **USD $5 paid once for lifetime membership.**
+- **USD $2 per month or USD $12 per year (recurring membership pricing).**
 - **Free for everyone:** browse, search and view scholarship details and official application links.
-- **All five premium features for lifetime members:**
+- **All five premium features for active paid members:**
   1. Save/bookmark scholarships.
   2. Application tracker.
   3. Deadline watch and reminders.
@@ -47,7 +47,7 @@ These are automated CI checks against test fixtures and a local SQLite validatio
 - Complete manual keyboard, screen-reader and real-device/mobile review.
 - Configure automated development backups and rehearse a restore.
 - Complete independent security review of private endpoints, CSRF/origin controls and session cookie behaviour.
-- Server-side premium endpoints now require a valid lifetime membership backed by a succeeded, verified USD 5 payment record.
+- Server-side premium endpoints now require a valid active paid membership backed by a succeeded, verified payment record for the selected active monthly or yearly plan.
 - A membership-status endpoint and free-student dashboard state are implemented.
 - Public scholarship browsing remains free; premium endpoints return a clear membership-required response.
 - Live payment integration, signed webhooks and membership activation remain unimplemented until separately approved.
@@ -115,4 +115,4 @@ These are automated CI checks against test fixtures and a local SQLite validatio
 10. Run a final owner acceptance test before inviting real students.
 
 ## Final status
-The USD $5 lifetime membership policy and all five premium benefits are approved. Scholarship browsing remains free. Server-side premium entitlement checks and free-versus-member dashboard handling are implemented. The custom API hostname integration and admin API client correction are committed; automated CI and CodeQL pass. Live development Worker/D1 session checks, email verification/password recovery, owner admin activation, legal review, production operations and explicit production approval remain outstanding. Payments remain disabled by explicit owner instruction. The site must not be represented as ready to accept real student data or payments until the release gate is cleared.
+The USD $2 monthly / USD $12 yearly membership pricing policy and all five premium benefits are approved. Scholarship browsing remains free. Server-side premium entitlement checks and free-versus-member dashboard handling are implemented. The custom API hostname integration and admin API client correction are committed; automated CI and CodeQL pass. Live development Worker/D1 session checks, email verification/password recovery, owner admin activation, legal review, production operations and explicit production approval remain outstanding. Payments remain disabled by explicit owner instruction. The site must not be represented as ready to accept real student data or payments until the release gate is cleared.

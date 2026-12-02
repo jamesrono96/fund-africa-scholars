@@ -12,7 +12,7 @@ A scholarship discovery and student-support platform focused on helping African 
 - Scholarship detail pages with official source links and verification dates
 - Student registration, login and profile management
 - Saved scholarships and application tracking
-- Owner-approved USD $5 one-time lifetime membership: free scholarship browsing plus all five premium features for life (saved scholarships, application tracker, deadline watch/reminders, private notes and enhanced personalised recommendations); no voluntary refunds, subject to mandatory legal rights; payments are not integrated or activated
+- Owner-approved USD $2 monthly / USD $12 yearly membership: free scholarship browsing plus premium features during an active paid term (saved scholarships, application tracker, deadline watch/reminders, private notes and enhanced personalised recommendations); no voluntary refunds, subject to mandatory legal rights; payments are not integrated or activated
 - Admin dashboard for scholarships, users, memberships and moderation
 - Scholarship discovery and deadline-monitoring workflows with human review
 - Email notifications and referral features
@@ -68,9 +68,9 @@ Run browser tests with `npm run test:e2e`. See [transactional email setup](docs/
 The admin API includes a manual official-source registry and a candidate review queue. The development D1 schema and numbered migrations through `0008_field_review_follow_up.sql` have been applied successfully. Do not rerun the one-time schema workflow against this database. Discovery candidates are never published automatically; an administrator must verify and separately create/publish a scholarship. Daily scheduled checks are configured for active registered sources. They queue candidates for human review only and never verify or publish records automatically. AI extraction remains optional and requires a configured Workers AI binding. Email and push notifications are not implemented; the student dashboard currently provides an in-dashboard deadline watch for saved and tracked scholarships.
 
 
-### Lifetime membership and premium access
+### Monthly and yearly membership pricing
 
-The owner-approved plan is a one-time USD $5 payment for lifetime access to all five premium features: saved scholarships, application tracking, deadline watch/reminders, private application notes and personalised recommendations. Scholarship browsing, searching, scholarship details and official application links remain free. The student API now checks lifetime membership server-side against a succeeded, verified USD $5 payment record; client-side state cannot grant access. The membership-status endpoint and free-student dashboard state are in place. No payment provider, checkout, webhook or live membership activation is integrated or enabled. Payment work remains blocked until the owner separately approves it. Deadline watch currently displays in-dashboard reminders; email and push notifications are not implemented.
+The owner-approved pricing is USD $2 per month or USD $12 per year for access to the five premium features during an active paid term: saved scholarships, application tracking, deadline watch/reminders, private application notes and personalised recommendations. Scholarship browsing, searching, scholarship details and official application links remain free. The student API entitlement logic still reflects the previous lifetime-payment model and must be updated and tested for monthly/yearly expiry and renewal before payments are enabled; client-side state must never grant access. The membership-status endpoint and free-student dashboard state are in place. No payment provider, checkout, webhook or live membership activation is integrated or enabled. Payment work remains blocked until the owner separately approves it. Deadline watch currently displays in-dashboard reminders; email and push notifications are not implemented.
 
 ### Manual source checks
 
