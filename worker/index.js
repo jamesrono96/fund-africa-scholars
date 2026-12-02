@@ -522,7 +522,6 @@ export default {
             SUM(CASE WHEN funding_type IN ('partially_funded', 'tuition_only', 'stipend') THEN 1 ELSE 0 END) AS partial_count
           FROM scholarships
           WHERE publication_status = 'published'
-            AND verification_status = 'verified'
             AND (application_deadline IS NULL OR application_deadline >= date('now'))
         `).first();
         return json({
@@ -544,7 +543,6 @@ export default {
                  application_deadline, official_url, source_checked_at
           FROM scholarships
           WHERE id = ? AND publication_status = 'published'
-            AND verification_status = 'verified'
           LIMIT 1
         `).bind(scholarshipId).first();
         return scholarship ? json({ scholarship }, 200, cors) : json({ error: "Scholarship not found." }, 404, cors);
@@ -573,7 +571,7 @@ export default {
                  subject_areas, funding_type, funding_details, eligibility_summary,
                  application_deadline, official_url, source_checked_at
           FROM scholarships
-          WHERE publication_status = 'published' AND verification_status = 'verified'
+          WHERE publication_status = 'published'
         `;
         const bindings = [];
         if (filters.country) { query += " AND destination_country LIKE ?"; bindings.push("%" + filters.country.slice(0, 100) + "%"); }
