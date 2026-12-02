@@ -708,6 +708,24 @@ test("scheduled discovery safely skips when D1 is unavailable", async () => {
 });
 
 
+test("public scholarship summary exposes only full and partial totals for current verified records", async () => {
+  const db = new MockD1();
+  const response = await worker.fetch(request("/api/scholarships/summary"), { DB: db });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(data, {
+    full_scholarships: 0,
+    partial_scholarships: 0,
+    basis: "currently_open_verified_opportunities"
+  });
+  assert.deepEqual(Object.keys(data).sort(), ["basis", "full_scholarships", "partial_scholarships"]);
+  assert.match(db.statements[0].sql, /publication_status = 'published'/);
+  assert.match(db.statements[0].sql, /verification_status = 'verified'/);
+  assert.match(db.statements[0].sql, /application_deadline IS NULL OR application_deadline >= date\('now'\)/);
+  assert.match(db.statements[0].sql, /funding_type = 'fully_funded'/);
+  assert.match(db.statements[0].sql, /'partially_funded', 'tuition_only', 'stipend'/);
+});
+
 test("free scholarship count preview does not paginate individual institution records", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships?limit=20&offset=40"), { DB: db });
