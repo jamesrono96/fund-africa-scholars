@@ -63,9 +63,11 @@ jobs:
             import fs from "node:fs";
             const data = JSON.parse(fs.readFileSync("/tmp/fas-scholarships.json", "utf8"));
             const freePreview =
-              data.access === "country_counts" &&
-              Array.isArray(data.countries) &&
-              typeof data.total_opportunities === "number";
+              data.access === "public" &&
+              Array.isArray(data.scholarships) &&
+              typeof data.count === "number" &&
+              data.payments_enabled === false &&
+              data.scholarships.every((item) => !("official_url" in item) && !("provider" in item));
             const memberResults =
               data.access === "member" &&
               Array.isArray(data.scholarships) &&
@@ -75,7 +77,7 @@ jobs:
             }
             console.log(
               freePreview
-                ? "Public scholarship endpoint returned the expected free country-count preview."
+                ? "Public scholarship endpoint returned the free listing without protected fields."
                 : "Public scholarship endpoint returned member scholarship results."
             );
           '
