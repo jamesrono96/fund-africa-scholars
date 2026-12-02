@@ -328,7 +328,7 @@ test("admin interface denies a signed-in student account", async ({ page }) => {
   await expect(page.locator("#login-panel")).toBeVisible();
 });
 
-test("admin dashboard loads mocked records and discovery metrics without publishing", async ({ page }) => {
+test("admin dashboard presents a simple AI scholarship confirmation inbox", async ({ page }) => {
   const calls = [];
   await page.route(`${API}/api/auth/login`, route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) })
@@ -372,10 +372,10 @@ test("admin dashboard loads mocked records and discovery metrics without publish
   await page.locator("#login-form button").click();
   await expect(page.locator("#admin-panel")).toBeVisible();
   await expect(page.locator("#login-panel")).toBeHidden();
-  await expect(page.locator("#list-message")).toContainText("0 record(s) loaded");
-  await expect(page.locator("#source-message")).toContainText("0 source(s) registered");
-  await expect(page.locator("#candidate-message")).toContainText("0 candidate(s) loaded");
-  await expect(page.locator("#summary-message")).toContainText("Discovery metrics refreshed");
+  await expect(page.locator("#candidate-message")).toContainText("0 opportunities ready for review");
+  await expect(page.locator("#ai-search-now")).toBeVisible();
+  await expect(page.locator("#source-form")).toBeHidden();
+  await expect(page.locator("#records")).toBeHidden();
   await expect(page.locator("#admin-users")).toContainText("student@example.test");
   await expect(page.locator("#admin-users")).toContainText("Not verified");
   const userRow = email => page.locator("#admin-users tr").filter({ hasText: email });
@@ -389,10 +389,7 @@ test("admin dashboard loads mocked records and discovery metrics without publish
   await expect(userRow("old@example.test")).not.toContainText("Active");
   await expect(page.locator("#admin-audit")).toContainText("scholarship.updated");
   await expect(page.locator("#admin-audit")).toContainText("admin@example.test");
-  await expect(page.locator("#discovery-summary")).toContainText("Pending: 2");
-  await expect(page.locator("#discovery-summary")).toContainText("Approved: 3");
-  expect(calls.some(call => call.path === "/api/admin/scholarships" && call.method === "GET")).toBeTruthy();
-  expect(calls.some(call => call.path === "/api/admin/discovery/summary" && call.method === "GET")).toBeTruthy();
+  expect(calls.some(call => call.path === "/api/admin/discovery/candidates" && call.method === "GET")).toBeTruthy();
   expect(calls.some(call => call.path === "/api/admin/users" && call.method === "GET")).toBeTruthy();
   expect(calls.some(call => call.path === "/api/admin/audit-logs" && call.method === "GET")).toBeTruthy();
   expect(calls.some(call => call.method === "POST" || call.method === "PATCH" || call.method === "DELETE")).toBeFalsy();

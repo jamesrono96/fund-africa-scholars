@@ -206,7 +206,7 @@ async function archiveRecord(id){
 }
 $("login-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!API_BASE){msg("login-message","Admin sign-in is not active until the backend is configured.","error");return;}
- try{await api("/api/auth/login",{method:"POST",body:{email:$("email").value.trim(),password:$("password").value}});const me=await api("/api/auth/me");if(me.user.role!=="admin")throw new Error("This account does not have administrator permissions.");loginPanel.classList.add("hidden");adminPanel.classList.remove("hidden");await loadRecordsWithDiscovery();await loadDiscoverySummary();await loadUsers();await loadAudit();}
+ try{await api("/api/auth/login",{method:"POST",body:{email:$("email").value.trim(),password:$("password").value}});const me=await api("/api/auth/me");if(me.user.role!=="admin")throw new Error("This account does not have administrator permissions.");loginPanel.classList.add("hidden");adminPanel.classList.remove("hidden");await loadCandidates();await loadUsers();await loadAudit();}
  catch(error){msg("login-message",error.message,"error");}
 });
 form.addEventListener("submit",async event=>{
@@ -253,18 +253,122 @@ async function loadDiscoverySummary(){
  }catch(error){msg("summary-message",error.message,"error");}
 }
 
+// One card per opportunity found on a registered official source. The administrator reads the
+// findings, opens the official page, confirms the facts and then publishes or rejects it.
+const REVIEW_LEVELS=["Undergraduate","Masters","PhD","Postdoctoral","Diploma","Certificate"];
+const REVIEW_FUNDING=[["","Select funding type…"],["fully_funded","Fully funded"],["partially_funded","Partially funded"],["tuition_only","Tuition only"],["stipend","Stipend"]];
+function reviewFindings(c){
+ let data={};try{data=JSON.parse(c.extracted_data_json||"{}")||{};}catch{}
+ const ai=data.ai_review||{},rule=data.structured_suggestions||{};
+ const list=(...sources)=>sources.flatMap(items=>Array.isArray(items)?items.filter(item=>item&&typeof item.value==="string"):[]);
+ return {
+  report:ai.verification_report||null,
+  funding:list(ai.funding,rule.funding),levels:list(ai.study_levels,rule.study_levels),
+  eligibility:list(ai.eligibility,rule.eligibility),deadlines:list(ai.deadlines,rule.deadline_phrases),
+  fundingSuggestion:typeof data.funding_type_suggestion==="string"?data.funding_type_suggestion:""
+ };
+}
+function suggestLevels(items){
+ const text=items.map(item=>item.value).join(" ").toLowerCase(),found=[];
+ if(/undergraduate|bachelor/.test(text))found.push("Undergraduate");
+ if(/master|postgraduate/.test(text))found.push("Masters");
+ if(/phd|doctoral|doctorate/.test(text))found.push("PhD");
+ if(/postdoctoral/.test(text))found.push("Postdoctoral");
+ return found;
+}
+function suggestFunding(findings){
+ if(REVIEW_FUNDING.some(([value])=>value&&value===findings.fundingSuggestion))return findings.fundingSuggestion;
+ const text=findings.funding.map(item=>item.value).join(" ").toLowerCase();
+ if(/fully funded|full scholarship/.test(text))return "fully_funded";
+ if(/partially funded/.test(text))return "partially_funded";
+ if(/tuition/.test(text))return "tuition_only";
+ if(/stipend/.test(text))return "stipend";
+ return "";
+}
+function reviewField(labelText,control){const wrap=document.createElement("div");wrap.className="field";const label=document.createElement("label");label.textContent=labelText;label.append(control);control.style.marginTop="4px";wrap.append(label);return wrap;}
+function evidenceList(title,items){
+ const box=document.createElement("div");const heading=document.createElement("strong");heading.textContent=title;box.append(heading);
+ if(!items.length){const none=document.createElement("p");none.className="help";none.style.margin="4px 0 10px";none.textContent="Not found — check the official page.";box.append(none);return box;}
+ for(const item of items.slice(0,4)){const quote=document.createElement("blockquote");quote.style.cssText="margin:4px 0 10px;padding-left:10px;border-left:3px solid #d8e2d2";quote.textContent=item.value+(item.evidence?" — “"+item.evidence+"”":"");box.append(quote);}
+ return box;
+}
+function candidateCard(c){
+ const findings=reviewFindings(c);
+ const isPublished=c.scholarship_publication_status==="published";
+ const card=document.createElement("article");card.dataset.candidateId=c.id;card.style.cssText="border:1px solid #e2e8df;border-radius:12px;padding:16px;background:#fff;display:grid;gap:10px;min-width:0";
+ const title=document.createElement("h3");title.style.margin="0";title.textContent=c.title;card.append(title);
+ const meta=document.createElement("p");meta.className="help";meta.style.margin="0";meta.textContent=[c.provider,c.destination_country,c.application_deadline?"Deadline: "+c.application_deadline:"Deadline not confirmed"].filter(Boolean).join(" · ");card.append(meta);
+ const warnings=[];
+ if(c.deadline_passed)warnings.push("This deadline has passed. Reject it unless the official page shows a new date.");
+ if(c.possible_duplicate_of)warnings.push("Possible duplicate — "+c.possible_duplicate_of+".");
+ if(c.latest_source_changed)warnings.push("The official page changed since the last check. Review it again.");
+ for(const text of warnings){const warning=document.createElement("p");warning.setAttribute("role","note");warning.style.cssText="margin:0;padding:8px 10px;border-radius:8px;background:#fff4e0;border:1px solid #f0d6a3;color:#6b4a00";warning.textContent=text;card.append(warning);}
+ if(c.summary){const summary=document.createElement("p");summary.style.margin="0";summary.textContent=c.summary;card.append(summary);}
+ const link=document.createElement("a");link.href=c.official_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open official scholarship page";card.append(link);
+ const details=document.createElement("details");const caption=document.createElement("summary");caption.textContent=findings.report?"AI findings · "+(findings.report.evidence_items||0)+" evidence items":"Findings from the official page";details.append(caption);
+ details.append(evidenceList("Funding",findings.funding),evidenceList("Study levels",findings.levels),evidenceList("Eligibility",findings.eligibility),evidenceList("Deadline",findings.deadlines));
+ if(findings.report?.missing_items?.length){const missing=document.createElement("p");missing.textContent="AI could not confirm: "+findings.report.missing_items.join(", ");details.append(missing);}
+ card.append(details);
+ const status=document.createElement("p");status.className="help";status.style.margin="0";status.textContent=isPublished?"Published to students"+(c.scholarship_verification_status==="verified"?" · verified":" · not yet verified, so hidden from free visitors"):"Awaiting your confirmation";card.append(status);
+ const check=document.createElement("button");check.className="btn secondary";check.type="button";check.textContent=findings.report?"Run AI check again":"Run AI check";
+ check.addEventListener("click",async()=>{check.disabled=true;check.textContent="Checking official page…";try{await api("/api/admin/discovery/candidates/"+c.id+"/ai-extract",{method:"POST",body:{}});await loadCandidates();msg("candidate-message","AI check finished. Nothing was published.","success");}catch(error){msg("candidate-message",error.message,"error");check.disabled=false;check.textContent="Run AI check";}});
+ const reject=document.createElement("button");reject.className="btn secondary";reject.type="button";reject.textContent=isPublished?"Withdraw from students":"Reject";
+ reject.addEventListener("click",async()=>{if(!confirm(isPublished?"Withdraw this scholarship from students? The record is kept as a draft.":"Reject this opportunity?"))return;reject.disabled=true;try{await api("/api/admin/discovery/candidates/"+c.id,{method:"PATCH",body:{review_status:"rejected",review_notes:"Rejected by administrator."}});await loadCandidates();msg("candidate-message",isPublished?"Withdrawn from students.":"Opportunity rejected.","success");}catch(error){msg("candidate-message",error.message,"error");reject.disabled=false;}});
+ if(isPublished&&c.scholarship_verification_status==="verified"){const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";actions.append(reject);card.append(actions);return card;}
+ const formEl=document.createElement("form");formEl.style.cssText="display:grid;gap:10px;border-top:1px solid #e2e8df;padding-top:12px";
+ const intro=document.createElement("strong");intro.textContent="Confirm these details from the official page";formEl.append(intro);
+ const destination=document.createElement("input");destination.maxLength=100;destination.required=true;destination.value=c.destination_country||"";
+ const deadline=document.createElement("input");deadline.type="date";deadline.value=c.deadline_passed?"":(c.application_deadline||"");
+ const funding=document.createElement("select");funding.required=true;for(const [value,label] of REVIEW_FUNDING){const option=document.createElement("option");option.value=value;option.textContent=label;funding.append(option);}funding.value=suggestFunding(findings);
+ const fundingDetails=document.createElement("textarea");fundingDetails.maxLength=2000;fundingDetails.rows=2;fundingDetails.value=findings.funding.slice(0,3).map(item=>item.value).join("; ");
+ const eligibility=document.createElement("textarea");eligibility.maxLength=3000;eligibility.rows=3;eligibility.required=true;eligibility.value=findings.eligibility.slice(0,3).map(item=>item.value).join(" ");
+ const levelBox=document.createElement("fieldset");levelBox.style.cssText="border:0;padding:0;margin:0;display:flex;gap:12px;flex-wrap:wrap";const legend=document.createElement("legend");legend.textContent="Study levels";legend.style.cssText="font-size:12px;font-weight:750;padding:0;margin-bottom:4px";levelBox.append(legend);
+ const suggested=suggestLevels(findings.levels),levelInputs=[];
+ for(const level of REVIEW_LEVELS){const label=document.createElement("label");label.style.cssText="display:inline-flex;gap:6px;align-items:center";const input=document.createElement("input");input.type="checkbox";input.value=level;input.checked=suggested.includes(level);levelInputs.push(input);label.append(input,level);levelBox.append(label);}
+ const grid=document.createElement("div");grid.className="grid";grid.append(reviewField("Destination country",destination),reviewField("Application deadline (leave empty if none)",deadline),reviewField("Funding type",funding),reviewField("Funding details (Premium only)",fundingDetails));
+ const eligibilityField=reviewField("Eligibility summary (shown to all visitors)",eligibility);
+ const confirmLabel=document.createElement("label");confirmLabel.style.cssText="display:flex;gap:8px;align-items:flex-start";const confirmBox=document.createElement("input");confirmBox.type="checkbox";confirmBox.required=true;confirmLabel.append(confirmBox,"I opened the official page today and these details match it.");
+ const accept=document.createElement("button");accept.className="btn";accept.type="submit";accept.textContent="Confirm & publish";
+ const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";actions.append(accept,reject,check);
+ formEl.append(grid,levelBox,eligibilityField,confirmLabel,actions);
+ formEl.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const levels=levelInputs.filter(input=>input.checked).map(input=>input.value);
+  if(!levels.length){msg("candidate-message","Select at least one study level for “"+c.title+"”.","error");return;}
+  accept.disabled=true;
+  try{
+   await api("/api/admin/discovery/candidates/"+c.id,{method:"PATCH",body:{review_status:"accepted",review_notes:"Administrator confirmed the details against the official page.",confirmation:{checked_official_page:confirmBox.checked,destination_country:destination.value.trim(),study_levels:levels,funding_type:funding.value,funding_details:fundingDetails.value.trim(),eligibility_summary:eligibility.value.trim(),application_deadline:deadline.value||null}}});
+   await loadCandidates();msg("candidate-message","“"+c.title+"” is verified and published to students.","success");
+  }catch(error){msg("candidate-message",error.message,"error");accept.disabled=false;}
+ });
+ card.append(formEl);return card;
+}
 async function loadCandidates(){
  if(!API_BASE){msg("candidate-message","Preview only: backend is not configured.");return;}
- const status=$("candidate-filter").value;const query=status?"?status="+encodeURIComponent(status):"";
- try{const data=await api("/api/admin/discovery/candidates"+query);const body=$("candidates");body.replaceChildren();for(const c of data.candidates||[]){const tr=document.createElement("tr");tr.append(cell(c.title+" · "+c.provider),cell(c.source_name),cell(c.application_deadline));const sourceStatus=cell(c.last_source_check_at?("Checked: "+c.last_source_check_at+(c.latest_source_changed?" · CHANGED — review required":" · no change detected")):"Not checked yet");tr.append(sourceStatus);const linkCell=cell("");const link=document.createElement("a");link.href=c.official_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open official page";linkCell.append(link);tr.append(linkCell);const review=cell("");const select=document.createElement("select");for(const [value,label] of [["pending","Pending"],["needs_review","Needs review"],["accepted","Accepted"],["rejected","Rejected"],["duplicate","Duplicate"]]){const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);}select.value=c.review_status;select.addEventListener("change",async()=>{try{await api("/api/admin/discovery/candidates/"+c.id,{method:"PATCH",body:{review_status:select.value,review_notes:c.review_notes||""}});msg("candidate-message",select.value==="accepted"?"Candidate accepted and published to students.":"Review status updated.","success");await loadRecords();await loadCandidates();await loadDiscoverySummary();}catch(error){msg("candidate-message",error.message,"error");select.value=c.review_status;}});review.append(select);const extract=document.createElement("button");extract.className="btn secondary";extract.type="button";extract.textContent="Extract details";extract.style.marginTop="6px";extract.addEventListener("click",async()=>{if(!confirm("Inspect this candidate page on its registered official domain and save suggested details for review?"))return;extract.disabled=true;try{const result=await api("/api/admin/discovery/candidates/"+c.id+"/extract",{method:"POST",body:{}});const e=result.extracted||{};const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="View extracted suggestions";const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.fontSize="12px";pre.textContent=JSON.stringify(e,null,2);details.append(summary,pre);review.append(details);msg("candidate-message","Official-page extraction completed. Review the evidence before accepting.","success");await loadCandidates();}catch(error){msg("candidate-message",error.message,"error");}finally{extract.disabled=false;}});review.append(document.createElement("br"),extract);const aiExtract=document.createElement("button");aiExtract.className="btn secondary";aiExtract.type="button";aiExtract.textContent="AI scholarship check";aiExtract.style.marginTop="6px";aiExtract.addEventListener("click",async()=>{if(!confirm("Check this official scholarship page with AI for deadlines, eligible nationalities, study levels, funding, eligibility, application route and required documents? AI findings are suggestions; you still decide whether to accept and publish."))return;aiExtract.disabled=true;try{const result=await api("/api/admin/discovery/candidates/"+c.id+"/ai-extract",{method:"POST",body:{}});const details=document.createElement("details");details.open=true;const heading=document.createElement("summary");heading.textContent="AI-assisted suggestions · "+(result.extracted?.model||"model");const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.fontSize="12px";pre.textContent=JSON.stringify(result.extracted||{},null,2);details.append(heading,pre);review.append(details);msg("candidate-message",result.message||"AI verification report generated. Review evidence and missing information before accepting.","success");await loadCandidates();}catch(error){msg("candidate-message",error.message,"error");}finally{aiExtract.disabled=false;}});review.append(document.createElement("br"),aiExtract);const history=document.createElement("button");history.className="btn secondary";history.type="button";history.textContent="Source history";history.style.marginTop="6px";history.addEventListener("click",async()=>{try{const data=await api("/api/admin/discovery/candidates/"+c.id+"/history");const details=document.createElement("details");details.open=true;const heading=document.createElement("summary");heading.textContent="Official page check history ("+(data.snapshots||[]).length+")";const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.fontSize="12px";pre.textContent=JSON.stringify(data.snapshots||[],null,2);details.append(heading,pre);review.append(details);}catch(error){msg("candidate-message",error.message,"error");}});review.append(document.createElement("br"),history);renderFieldReviews(c,review);if(c.review_status==="accepted"&&!c.scholarship_id){const draft=document.createElement("button");draft.className="btn secondary";draft.type="button";draft.textContent="Create draft";draft.style.marginTop="6px";draft.addEventListener("click",async()=>{if(!confirm("Create an unpublished scholarship draft? All eligibility and funding details will remain unverified."))return;draft.disabled=true;try{const result=await api("/api/admin/discovery/candidates/"+c.id+"/create-draft",{method:"POST",body:{}});msg("candidate-message",result.message,"success");await loadRecords();await loadCandidates();}catch(error){msg("candidate-message",error.message,"error");draft.disabled=false;}});review.append(document.createElement("br"),draft);}else if(c.scholarship_id){const state=document.createElement("p");state.className="help";state.textContent=c.scholarship_publication_status==="published"?"Published to students":"Draft created · "+(c.scholarship_verification_status||"pending")+" verification";review.append(state);if(c.review_status==="accepted"&&c.scholarship_publication_status!=="published"){const publish=document.createElement("button");publish.className="btn";publish.type="button";publish.textContent="Approve & publish to students";publish.style.marginTop="6px";publish.addEventListener("click",async()=>{if(!confirm("Publish this scholarship for eligible students? This requires a complete draft and all seven evidence-backed checks. Please confirm you have checked the official call, eligible nationalities and current deadline."))return;publish.disabled=true;try{const result=await api("/api/admin/discovery/candidates/"+c.id+"/publish",{method:"POST",body:{}});msg("candidate-message",result.message,"success");await loadRecords();await loadCandidates();await loadDiscoverySummary();}catch(error){msg("candidate-message",error.message,"error");publish.disabled=false;}});review.append(document.createElement("br"),publish);}}tr.append(review);body.append(tr);}msg("candidate-message",(data.candidates||[]).length+" candidate(s) loaded.","success");}
- catch(error){msg("candidate-message",error.message,"error");}
+ try{
+  const data=await api("/api/admin/discovery/candidates");
+  const host=$("candidates");host.replaceChildren();
+  const items=(data.candidates||[]).filter(c=>c.review_status!=="rejected"&&c.review_status!=="duplicate");
+  if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No new opportunities yet. Select Search for scholarships to check official sources.";host.append(empty);}
+  const waiting=items.filter(c=>!(c.scholarship_publication_status==="published"&&c.scholarship_verification_status==="verified"));
+  for(const c of [...waiting,...items.filter(c=>!waiting.includes(c))])host.append(candidateCard(c));
+  msg("candidate-message",waiting.length+" opportunities ready for review · "+(items.length-waiting.length)+" published.","success");
+ }catch(error){msg("candidate-message",error.message,"error");}
 }
+
 $("source-form").addEventListener("submit",async event=>{event.preventDefault();if(!API_BASE){msg("source-message","Registration is disabled until the backend is configured.","error");return;}const button=$("source-save");button.disabled=true;try{const editing=Boolean(sourceEditingId);const data=editing?{name:$("source-name").value,source_type:$("source-type").value,country:$("source-country").value,check_frequency_days:Number($("source-frequency").value),notes:$("source-notes").value}:{name:$("source-name").value,official_domain:$("source-domain").value,source_url:$("source-url").value,source_type:$("source-type").value,country:$("source-country").value,check_frequency_days:Number($("source-frequency").value),notes:$("source-notes").value};await api(editing?"/api/admin/discovery/sources/"+sourceEditingId:"/api/admin/discovery/sources",{method:editing?"PATCH":"POST",body:data});resetSourceForm();msg("source-message",editing?"Source settings updated.":"Official source registered. No scan was started.","success");await loadSources();}catch(error){msg("source-message",error.message,"error");}finally{button.disabled=false;}});
 $("source-refresh").addEventListener("click",loadSources);
 $("source-form").addEventListener("reset",()=>{if(sourceEditingId){sourceEditingId=null;$("source-save").textContent="Register source";}});
-$("candidate-refresh").addEventListener("click",async()=>{await loadCandidates();await loadDiscoverySummary();});
-$("candidate-filter").addEventListener("change",loadCandidates);
+$("candidate-refresh").addEventListener("click",loadCandidates);
+$("ai-search-now").addEventListener("click",async()=>{const button=$("ai-search-now");button.disabled=true;button.textContent="Searching official sources…";try{const result=await api("/api/admin/discovery/search",{method:"POST",body:{}});const total=(result.results||[]).reduce((n,item)=>n+(item.candidates_found||0),0);await loadCandidates();msg("candidate-message","Search complete. "+total+" new links found across "+(result.checked||0)+" official sources. Nothing was published.","success");}catch(error){msg("candidate-message",error.message,"error");}finally{button.disabled=false;button.textContent="Search for scholarships";}});
 
+// Keep the owner workflow focused: advanced source setup and raw record tables stay hidden.
+for(const id of ["source-form","discovery-runs","records"]){
+ const panel=$(id)?.closest(".panel");if(panel)panel.hidden=true;
+}
+// Sign out stays reachable: move it out of the hidden records panel into the inbox actions.
+$("ai-scholarship-inbox")?.querySelector(".actions")?.append($("logout-button"));
+const manualForm=$("scholarship-form");if(manualForm?.closest(".panel"))manualForm.closest(".panel").hidden=true;
 const originalLoadRecords=loadRecords;
 const loadRecordsWithDiscovery=async()=>{await originalLoadRecords();await loadSources();await loadCandidates();await loadRuns();};
 })();
