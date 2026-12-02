@@ -272,6 +272,11 @@ $("source-form").addEventListener("reset",()=>{if(sourceEditingId){sourceEditing
 $("candidate-refresh").addEventListener("click",loadCandidates);
 $("ai-search-now").addEventListener("click",async()=>{const button=$("ai-search-now");button.disabled=true;button.textContent="Searching official sources…";try{const result=await api("/api/admin/discovery/search",{method:"POST",body:{}});const total=(result.results||[]).reduce((n,item)=>n+(item.candidates_found||0),0);msg("candidate-message","Search complete. "+total+" new links found; AI checks were run where available.","success");await loadCandidates();}catch(error){msg("candidate-message",error.message,"error");}finally{button.disabled=false;button.textContent="Search for scholarships";}});
 
+// Keep the owner workflow focused: advanced source setup and raw record tables stay hidden.
+for(const selector of ["#source-form","#discovery-runs","#discovery-summary","#records"]){
+ const element=$(selector);const panel=element?.closest(".panel");if(panel)panel.hidden=true;
+}
+const manualForm=$("scholarship-form");if(manualForm?.closest(".panel"))manualForm.closest(".panel").hidden=true;
 const originalLoadRecords=loadRecords;
 const loadRecordsWithDiscovery=async()=>{await originalLoadRecords();await loadSources();await loadCandidates();await loadRuns();};
 })();
