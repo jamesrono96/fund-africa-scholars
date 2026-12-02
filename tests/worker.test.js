@@ -622,7 +622,7 @@ test("candidate field review rejects evidence not present in saved extraction", 
       const prepared={
         bind:(...values)=>{statement.values=values;return prepared;},
         first:async()=>{
-          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin"};
+          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"};
           if(sql.includes("SELECT id,official_url,extracted_data_json FROM scholarship_candidates"))return {
             id:"123e4567-e89b-12d3-a456-426614174000",
             official_url:"https://university.example/scholarships",
@@ -651,7 +651,7 @@ test("candidate field review records needs-follow-up decisions for exact saved e
       const prepared={
         bind:(...values)=>{statement.values=values;return prepared;},
         first:async()=>{
-          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin"};
+          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"};
           if(sql.includes("SELECT id,official_url,extracted_data_json FROM scholarship_candidates"))return {
             id:"123e4567-e89b-12d3-a456-426614174000",
             official_url:"https://university.example/scholarships",
@@ -681,7 +681,7 @@ test("admin discovery summary reports candidate, field-review and run totals", a
       const statement={sql,values:[]};this.statements.push(statement);
       const prepared={
         bind:(...values)=>{statement.values=values;return prepared;},
-        first:async()=>sql.includes("FROM sessions JOIN users")?{id:"admin-1",role:"admin"}:null,
+        first:async()=>sql.includes("FROM sessions JOIN users")?{id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"}:null,
         all:async()=>{
           if(sql.includes("GROUP BY review_status"))return {results:[{review_status:"pending",total:3},{review_status:"accepted",total:1}]};
           if(sql.includes("GROUP BY decision"))return {results:[{decision:"approved",total:4},{decision:"needs_follow_up",total:2}]};
@@ -968,7 +968,7 @@ test("official source registration accepts www subdomains and stores the normali
       const statement={sql,values:[]};this.statements.push(statement);
       const prepared={
         bind:(...values)=>{statement.values=values;return prepared;},
-        first:async()=>sql.includes("FROM sessions JOIN users")?{id:"admin-1",role:"admin"}:null,
+        first:async()=>sql.includes("FROM sessions JOIN users")?{id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"}:null,
         all:async()=>({results:[]}),
         run:async()=>({meta:{changes:1}})
       };return prepared;

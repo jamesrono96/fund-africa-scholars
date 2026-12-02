@@ -89,6 +89,8 @@ Deadline watch currently displays in-dashboard reminders; email and push notific
 An administrator can trigger a check for a registered source. The Worker fetches the registered HTTPS page without following redirects, limits the HTML response size, and only queues matching scholarship-related links on that same official domain. These are link-title candidates, not verified scholarship facts. Every candidate stays private for human review; no scan publishes records. Daily scheduled checks are configured for active registered sources. They queue candidates for human review only; they do not verify or publish records. AI extraction remains optional and requires a configured Workers AI binding.
 
 
+**Reviewing and publishing discovered scholarships.** The administrator inbox lists each opportunity found on a registered official source with the evidence found on its page, a warning when the deadline has passed and a warning when it looks like a duplicate. An opportunity is published only when a verified administrator confirms the destination, study levels, funding type, eligibility summary and deadline and ticks that the official page was checked; the scholarship is then stored as verified and published. AI output alone never publishes anything. Rejecting or withdrawing an opportunity removes its scholarship from students and keeps the record as a draft. Each search checks up to 10 sources, queues at most 15 new links per source and runs at most 6 AI checks.
+
 Accepted discovery candidates can be converted by an administrator into unpublished scholarship drafts. Drafts start with pending verification and a prominent eligibility placeholder; conversion does not verify or publish them.
 
 
