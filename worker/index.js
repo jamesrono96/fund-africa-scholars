@@ -540,7 +540,7 @@ export default {
         const scholarship = await env.DB.prepare(`
           SELECT id, title, provider, destination_country, study_levels,
                  subject_areas, funding_type, funding_details, eligibility_summary,
-                 application_deadline, official_url, source_checked_at
+                 application_deadline, official_url, source_checked_at, verification_status
           FROM scholarships
           WHERE id = ? AND publication_status = 'published'
           LIMIT 1
