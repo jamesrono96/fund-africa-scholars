@@ -320,7 +320,7 @@ function candidateCard(c){
  details.append(evidenceList("Funding",findings.funding),evidenceList("Study levels",findings.levels),evidenceList("Eligibility",findings.eligibility),evidenceList("Deadline",findings.deadlines));
  if(findings.report?.missing_items?.length){const missing=document.createElement("p");missing.textContent="AI could not confirm: "+findings.report.missing_items.join(", ");details.append(missing);}
  card.append(details);
- const status=document.createElement("p");status.className="help";status.style.margin="0";status.textContent=isPublished?"Published to students"+(c.scholarship_verification_status==="verified"?" · verified":" · not yet verified, so hidden from free visitors"):(c.review_status==="accepted"?(c.scholarship_id?"Accepted · draft saved; evidence checks still required":"Accepted · draft not yet created"):"Awaiting your review");card.append(status);
+ const status=document.createElement("p");status.className="help";status.style.margin="0";status.textContent=isPublished?"Published to students"+(c.scholarship_verification_status==="verified"?" · verified":" · not yet verified, so hidden from free visitors"):c.scholarship_verification_status==="verified"?"Verified · ready for separate publication":(c.review_status==="accepted"?(c.scholarship_id?"Accepted · draft saved; evidence checks still required":"Accepted · draft not yet created"):"Awaiting your review");card.append(status);
  if(c.review_status==="accepted"&&c.scholarship_id){
   const verificationHost=document.createElement("div");
   checklistPanel({id:c.scholarship_id,verification_status:c.scholarship_verification_status,publication_status:c.scholarship_publication_status},verificationHost);
