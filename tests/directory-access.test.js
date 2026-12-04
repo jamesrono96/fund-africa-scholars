@@ -20,8 +20,8 @@ function addScholarship(sqlite, id, overrides = {}) {
   };
   sqlite.prepare(`INSERT INTO scholarships (id, title, public_title, provider, destination_country, study_levels, subject_areas,
     funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at,
-    verification_status, publication_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, row.title, row.public_title, row.provider, row.destination_country, row.study_levels, row.subject_areas,
+    verification_status, publication_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` )
+    .run(id, row.title, row.public_title, row.provider, row.destination_country, row.study_levels, row.subject_areas, row.funding_type,
       row.funding_details, row.eligibility_summary, row.application_deadline, row.official_url, row.source_checked_at,
       row.verification_status, row.publication_status);
 }
