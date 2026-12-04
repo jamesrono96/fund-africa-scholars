@@ -102,7 +102,7 @@ test("an administrator accepts a candidate, verifies it and publishes it in sepa
   await expect(completeChecklist.locator("summary")).toContainText("7/7 complete");
 
   await cards.filter({ hasText: TITLE }).getByRole("button", { name: "Mark verified" }).click();
-  await expect(cards.filter({ hasText: TITLE })).toContainText("Accepted · draft saved");
+  await expect(cards.filter({ hasText: TITLE })).toContainText("Verified · ready for separate publication");
   await cards.filter({ hasText: TITLE }).getByRole("button", { name: "Publish separately" }).click();
   await expect(cards.filter({ hasText: TITLE })).toContainText("Published to students · verified");
   const row = sqlite.prepare("SELECT verification_status, publication_status FROM scholarships").get();
