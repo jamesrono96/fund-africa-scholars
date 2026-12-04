@@ -73,13 +73,13 @@ async function api(path,options={}){
 }
 function splitCsv(value){return value.split(",").map(x=>x.trim()).filter(Boolean);}
 function formData(){
- return {title:$("title").value.trim(),provider:$("provider").value.trim(),destination_country:$("destination").value.trim(),study_levels:splitCsv($("levels").value),subject_areas:splitCsv($("subjects").value),funding_type:$("funding").value,funding_details:$("funding-details").value.trim(),eligibility_summary:$("eligibility").value.trim(),application_deadline:$("deadline").value,official_url:$("official-url").value.trim(),source_checked_at:$("checked").value,verification_status:$("verification").value,publication_status:$("publication").value};
+ return {title:$("title").value.trim(),public_title:$("public-title").value.trim(),provider:$("provider").value.trim(),destination_country:$("destination").value.trim(),study_levels:splitCsv($("levels").value),subject_areas:splitCsv($("subjects").value),funding_type:$("funding").value,funding_details:$("funding-details").value.trim(),eligibility_summary:$("eligibility").value.trim(),application_deadline:$("deadline").value,official_url:$("official-url").value.trim(),source_checked_at:$("checked").value,verification_status:$("verification").value,publication_status:$("publication").value};
 }
 function clearForm(){
  form.reset();$("record-id").value="";$("checked").value=new Date().toISOString().slice(0,10);$("form-title").textContent="Add scholarship";$("save-button").textContent="Save scholarship";msg("form-message","");
 }
 function fillForm(item){
- $("record-id").value=item.id;$("title").value=item.title;$("provider").value=item.provider;$("destination").value=item.destination_country;
+ $("record-id").value=item.id;$("title").value=item.title;$("public-title").value=item.public_title||"Scholarship opportunity";$("provider").value=item.provider;$("destination").value=item.destination_country;
  $("levels").value=JSON.parse(item.study_levels||"[]").join(", ");$("subjects").value=JSON.parse(item.subject_areas||"[]").join(", ");
  $("funding").value=item.funding_type;$("funding-details").value=item.funding_details||"";$("eligibility").value=item.eligibility_summary;
  $("deadline").value=item.application_deadline||"";$("checked").value=item.source_checked_at;$("official-url").value=item.official_url;
@@ -317,6 +317,7 @@ function candidateCard(c){
  if(isPublished&&c.scholarship_verification_status==="verified"){const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";actions.append(reject);card.append(actions);return card;}
  const formEl=document.createElement("form");formEl.style.cssText="display:grid;gap:10px;border-top:1px solid #e2e8df;padding-top:12px";
  const intro=document.createElement("strong");intro.textContent="Confirm these details and save an unpublished draft. Publication requires the separate seven-item evidence checklist.";formEl.append(intro);
+ const publicTitle=document.createElement("input");publicTitle.maxLength=180;publicTitle.required=true;publicTitle.placeholder="e.g. Fully funded Masters scholarship in Public Health";
  const destination=document.createElement("input");destination.maxLength=100;destination.required=true;destination.value=c.destination_country||"";
  const deadline=document.createElement("input");deadline.type="date";deadline.value=c.deadline_passed?"":(c.application_deadline||"");
  const funding=document.createElement("select");funding.required=true;for(const [value,label] of REVIEW_FUNDING){const option=document.createElement("option");option.value=value;option.textContent=label;funding.append(option);}funding.value=suggestFunding(findings);
@@ -325,7 +326,7 @@ function candidateCard(c){
  const levelBox=document.createElement("fieldset");levelBox.style.cssText="border:0;padding:0;margin:0;display:flex;gap:12px;flex-wrap:wrap";const legend=document.createElement("legend");legend.textContent="Study levels";legend.style.cssText="font-size:12px;font-weight:750;padding:0;margin-bottom:4px";levelBox.append(legend);
  const suggested=suggestLevels(findings.levels),levelInputs=[];
  for(const level of REVIEW_LEVELS){const label=document.createElement("label");label.style.cssText="display:inline-flex;gap:6px;align-items:center";const input=document.createElement("input");input.type="checkbox";input.value=level;input.checked=suggested.includes(level);levelInputs.push(input);label.append(input,level);levelBox.append(label);}
- const grid=document.createElement("div");grid.className="grid";grid.append(reviewField("Destination country",destination),reviewField("Application deadline (leave empty if none)",deadline),reviewField("Funding type",funding),reviewField("Funding details (Premium only)",fundingDetails));
+ const grid=document.createElement("div");grid.className="grid";grid.append(reviewField("Public listing title (do not name the school/provider)",publicTitle),reviewField("Destination country",destination),reviewField("Application deadline (leave empty if none)",deadline),reviewField("Funding type",funding),reviewField("Funding details (Premium only)",fundingDetails));
  const eligibilityField=reviewField("Eligibility summary (shown to all visitors)",eligibility);
  const confirmLabel=document.createElement("label");confirmLabel.style.cssText="display:flex;gap:8px;align-items:flex-start";const confirmBox=document.createElement("input");confirmBox.type="checkbox";confirmBox.required=true;confirmLabel.append(confirmBox,"I opened the official page today and these details match it.");
  const accept=document.createElement("button");accept.className="btn";accept.type="submit";accept.textContent="Accept & save draft";
@@ -343,7 +344,7 @@ function candidateCard(c){
     const draft=await api("/api/admin/discovery/candidates/"+c.id+"/create-draft",{method:"POST",body:{}});
     scholarshipId=draft.id;
    }
-   await api("/api/admin/scholarships/"+scholarshipId,{method:"PATCH",body:{destination_country:destination.value.trim(),study_levels:levels,funding_type:funding.value,funding_details:fundingDetails.value.trim(),eligibility_summary:eligibility.value.trim(),application_deadline:deadline.value||null}});
+   await api("/api/admin/scholarships/"+scholarshipId,{method:"PATCH",body:{public_title:publicTitle.value.trim(),destination_country:destination.value.trim(),study_levels:levels,funding_type:funding.value,funding_details:fundingDetails.value.trim(),eligibility_summary:eligibility.value.trim(),application_deadline:deadline.value||null}});
    await Promise.all([loadCandidates(),loadRecords()]);
    msg("candidate-message","“"+c.title+"” was accepted and saved as an unpublished draft. Complete its seven evidence checks in Scholarship Records before verifying and publishing it.","success");
   }catch(error){await loadCandidates();await loadRecords();msg("candidate-message",error.message,"error");accept.disabled=false;}
