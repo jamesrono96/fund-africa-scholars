@@ -158,11 +158,11 @@ async function checklistPanel(item,host){
   if(count!==7)return;
   if(item.verification_status!=="verified"){
    const verify=document.createElement("button");verify.className="btn secondary";verify.type="button";verify.textContent="Mark verified";
-   verify.addEventListener("click",async()=>{verify.disabled=true;try{await api("/api/admin/scholarships/"+item.id,{method:"PATCH",body:{verification_status:"verified"}});await loadRecords();msg("list-message","Scholarship verified. It remains a draft until you publish it separately.","success");}catch(error){msg("list-message",error.message,"error");verify.disabled=false;}});
+   verify.addEventListener("click",async()=>{verify.disabled=true;try{await api("/api/admin/scholarships/"+item.id,{method:"PATCH",body:{verification_status:"verified"}});await Promise.all([loadRecords(),loadCandidates()]);msg("list-message","Scholarship verified. It remains a draft until you publish it separately.","success");}catch(error){msg("list-message",error.message,"error");verify.disabled=false;}});
    actionArea.append(verify);
   }else if(item.publication_status!=="published"){
    const publish=document.createElement("button");publish.className="btn";publish.type="button";publish.textContent="Publish separately";
-   publish.addEventListener("click",async()=>{if(!confirm("Publish this verified scholarship? Its public title and eligibility summary will be visible to everyone."))return;publish.disabled=true;try{await api("/api/admin/scholarships/"+item.id,{method:"PATCH",body:{publication_status:"published"}});await loadRecords();msg("list-message","Scholarship published to the public directory.","success");}catch(error){msg("list-message",error.message,"error");publish.disabled=false;}});
+   publish.addEventListener("click",async()=>{if(!confirm("Publish this verified scholarship? Its public title and eligibility summary will be visible to everyone."))return;publish.disabled=true;try{await api("/api/admin/scholarships/"+item.id,{method:"PATCH",body:{publication_status:"published"}});await Promise.all([loadRecords(),loadCandidates()]);msg("list-message","Scholarship published to the public directory.","success");}catch(error){msg("list-message",error.message,"error");publish.disabled=false;}});
    actionArea.append(publish);
   }
  }
