@@ -538,44 +538,23 @@ export async function handleDiscovery(request, env, url) {
     const candidate = await env.DB.prepare("SELECT * FROM scholarship_candidates WHERE id=?").bind(match[1]).first();
     if (!candidate) return json({ error: "Candidate not found." }, 404);
     let scholarshipId = candidate.scholarship_id || null;
-    let published = false, withdrawn = false;
-    if (status === "accepted") {
-      // Publishing is an explicit administrator decision backed by the facts the administrator
-      // confirmed on the official page. Nothing is published from AI output alone.
-      const c = parsed.body.confirmation;
-      if (!c || typeof c !== "object" || c.checked_official_page !== true) return json({ error: "Confirm that you checked the official scholarship page before publishing." }, 409);
-      const destination = clean(c.destination_country,100,true), eligibility = clean(c.eligibility_summary,3000,true), fundingDetails = clean(c.funding_details,2000);
-      const levels = Array.isArray(c.study_levels) ? [...new Set(c.study_levels)] : [];
-      const deadline = c.application_deadline || null;
-      if (!destination || /to be confirmed|not specified/i.test(destination)) return json({ error: "Confirm the destination country." }, 409);
-      if (!levels.length || levels.some(level => !LEVELS.has(level))) return json({ error: "Select at least one supported study level." }, 409);
-      if (!CONFIRMED_FUNDING.has(c.funding_type)) return json({ error: "Select the funding type confirmed on the official page." }, 409);
-      if (!eligibility || eligibility.length < 20) return json({ error: "Write a short eligibility summary taken from the official page." }, 409);
-      if (fundingDetails === null) return json({ error: "Funding details are too long." }, 409);
-      if (deadline && (typeof deadline !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(deadline) || Number.isNaN(Date.parse(deadline+"T00:00:00Z")))) return json({ error: "Deadline must use YYYY-MM-DD." }, 409);
-      if (deadline && deadline < new Date().toISOString().slice(0,10)) return json({ error: "This deadline has already passed. Reject the opportunity or correct the deadline." }, 409);
-      if (!httpsUrl(candidate.official_url)) return json({ error: "The opportunity needs a valid official HTTPS link." }, 409);
-      const checkedOn = new Date().toISOString().slice(0,10);
-      if (!scholarshipId) {
-        scholarshipId = crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO scholarships (id,title,provider,destination_country,study_levels,subject_areas,funding_type,funding_details,eligibility_summary,application_deadline,official_url,source_checked_at,verification_status,publication_status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'verified','published',?,?)")
-          .bind(scholarshipId,candidate.title,candidate.provider,destination,JSON.stringify(levels),"[]",c.funding_type,fundingDetails,eligibility,deadline,candidate.official_url,checkedOn,admin.id,admin.id).run();
-        await env.DB.prepare("UPDATE scholarship_candidates SET scholarship_id=? WHERE id=?").bind(scholarshipId,candidate.id).run();
-      } else {
-        await env.DB.prepare("UPDATE scholarships SET destination_country=?,study_levels=?,funding_type=?,funding_details=?,eligibility_summary=?,application_deadline=?,source_checked_at=?,verification_status='verified',publication_status='published',updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
-          .bind(destination,JSON.stringify(levels),c.funding_type,fundingDetails,eligibility,deadline,checkedOn,admin.id,scholarshipId).run();
-      }
-      published = true;
-    } else if (scholarshipId) {
-      // Any other decision withdraws a linked scholarship from students. The record is kept as a draft.
+    let withdrawn = false;
+    if (status !== "accepted" && scholarshipId) {
+      // Rejecting or duplicating a candidate withdraws any linked published scholarship.
+      // Acceptance alone never verifies or publishes a scholarship.
       const withdrawal = await env.DB.prepare("UPDATE scholarships SET publication_status='draft',verification_status='needs_review',updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND publication_status='published'").bind(admin.id,scholarshipId).run();
       withdrawn = Boolean(withdrawal.meta?.changes);
     }
     const result = await env.DB.prepare("UPDATE scholarship_candidates SET review_status=?,review_notes=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .bind(status,notes,admin.id,match[1]).run();
     if (!result.meta?.changes) return json({ error: "Candidate not found." }, 404);
-    await audit(env.DB,admin.id,status === "accepted" ? "discovery.candidate_accepted_and_published" : "discovery.candidate_reviewed","scholarship_candidate",match[1],{ review_status: status, scholarship_id: scholarshipId, published, withdrawn, explicit_admin_action: true });
-    return json({ id: match[1], review_status: status, scholarship_id: scholarshipId, publication_status: published ? "published" : withdrawn ? "draft" : undefined, verification_status: published ? "verified" : withdrawn ? "needs_review" : undefined, message: published ? "Verified and published to students." : withdrawn ? "Review status saved. The linked scholarship was withdrawn from students and kept as a draft." : "Review status saved." });
+    await audit(env.DB,admin.id,status === "accepted" ? "discovery.candidate_accepted" : "discovery.candidate_reviewed","scholarship_candidate",match[1],{ review_status: status, scholarship_id: scholarshipId, withdrawn, explicit_admin_action: true });
+    const message = status === "accepted"
+      ? "Candidate accepted for draft preparation. It has not been verified or published. Complete the seven evidence-backed checks, then verify and publish separately."
+      : withdrawn
+        ? "Review status saved. The linked scholarship was withdrawn from students and kept as a draft."
+        : "Review status saved.";
+    return json({ id: match[1], review_status: status, scholarship_id: scholarshipId, publication_status: withdrawn ? "draft" : undefined, verification_status: withdrawn ? "needs_review" : undefined, message });
   }
   return json({ error: "Not found." }, 404);
 }
