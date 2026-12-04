@@ -45,6 +45,11 @@ function stringField(value, max, required = false) {
 function validDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
 }
+function publicTextIncludesProvider(provider, ...values) {
+  const name = typeof provider === "string" ? provider.trim().toLocaleLowerCase() : "";
+  if (!name) return false;
+  return values.some(value => typeof value === "string" && value.toLocaleLowerCase().includes(name));
+}
 function validate(input, partial = false) {
   const output = {};
   const required = { title: 180, public_title: 180, provider: 180, destination_country: 100, eligibility_summary: 3000, official_url: 2048 };
@@ -180,6 +185,7 @@ export async function handleAdmin(request, env, url) {
     const checked = validate(parsed.body);
     if (checked.error) return json({ error: checked.error }, 400);
     const d = checked.value;
+    if (publicTextIncludesProvider(d.provider,d.public_title,d.eligibility_summary)) return json({ error: "The public title and eligibility summary must not reveal the school or provider name." }, 400);
     const verification = d.verification_status || "pending";
     const publication = d.publication_status || "draft";
     if (verification === "verified" || publication === "published") return json({ error: "Create the scholarship as a draft first, then complete all seven evidence-backed verification checklist items before marking it verified or publishing it." }, 400);
@@ -229,8 +235,11 @@ export async function handleAdmin(request, env, url) {
     const checked = validate(parsed.body, true);
     if (checked.error) return json({ error: checked.error }, 400);
     const d = checked.value;
-    const old = await env.DB.prepare("SELECT id,verification_status,publication_status FROM scholarships WHERE id = ?").bind(id).first();
+    const old = await env.DB.prepare("SELECT id,verification_status,publication_status,provider,public_title,eligibility_summary FROM scholarships WHERE id = ?").bind(id).first();
     if (!old) return json({ error: "Scholarship not found." }, 404);
+    if (publicTextIncludesProvider(d.provider ?? old.provider,d.public_title ?? old.public_title,d.eligibility_summary ?? old.eligibility_summary)) {
+      return json({ error: "The public title and eligibility summary must not reveal the school or provider name." }, 400);
+    }
     const officialUrlChanged = Object.prototype.hasOwnProperty.call(d, "official_url");
     if (officialUrlChanged) {
       const current = await env.DB.prepare("SELECT official_url FROM scholarships WHERE id = ?").bind(id).first();
