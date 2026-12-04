@@ -152,6 +152,21 @@ async function checklistPanel(item,host){
  summary.textContent="Verification checklist · "+completed+"/7 complete";
  details.append(progress);
  const controls=[];
+ const actionArea=document.createElement("div");actionArea.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+ function renderStatusAction(count){
+  actionArea.replaceChildren();
+  if(count!==7)return;
+  if(item.verification_status!=="verified"){
+   const verify=document.createElement("button");verify.className="btn secondary";verify.type="button";verify.textContent="Mark verified";
+   verify.addEventListener("click",async()=>{verify.disabled=true;try{await api("/api/admin/scholarships/"+item.id,{method:"PATCH",body:{verification_status:"verified"}});await loadRecords();msg("list-message","Scholarship verified. It remains a draft until you publish it separately.","success");}catch(error){msg("list-message",error.message,"error");verify.disabled=false;}});
+   actionArea.append(verify);
+  }else if(item.publication_status!=="published"){
+   const publish=document.createElement("button");publish.className="btn";publish.type="button";publish.textContent="Publish separately";
+   publish.addEventListener("click",async()=>{if(!confirm("Publish this verified scholarship? Its public title and eligibility summary will be visible to everyone."))return;publish.disabled=true;try{await api("/api/admin/scholarships/"+item.id,{method:"PATCH",body:{publication_status:"published"}});await loadRecords();msg("list-message","Scholarship published to the public directory.","success");}catch(error){msg("list-message",error.message,"error");publish.disabled=false;}});
+   actionArea.append(publish);
+  }
+ }
+ renderStatusAction(completed);
  for(const [key,label] of verificationItems){
   const section=document.createElement("div");section.style.borderTop="1px solid #ddd";section.style.padding="8px 0";
   const title=document.createElement("strong");title.textContent=label;section.append(title);
@@ -170,16 +185,12 @@ async function checklistPanel(item,host){
     if(!c.url.value.trim()||!c.excerpt.value.trim())throw new Error("Add an official evidence URL and excerpt for all seven checklist items.");
     await api("/api/admin/scholarships/"+item.id+"/verification-checklist",{method:"POST",body:{check_key:c.key,decision:c.select.value,evidence_url:c.url.value.trim(),evidence_excerpt:c.excerpt.value.trim(),reviewer_notes:c.notes.value.trim()}});
    }
-   msg("list-message","All seven checklist decisions saved. Refreshing the checklist progress…","success");
-   const saved=await api("/api/admin/scholarships/"+item.id+"/verification-checklist");
-   const byKey=Object.fromEntries((saved.checks||[]).map(check=>[check.check_key,check]));
-   const count=verificationItems.filter(([key])=>byKey[key]&&["confirmed","not_applicable"].includes(byKey[key].decision)&&byKey[key].evidence_url&&byKey[key].evidence_excerpt).length;
-   progress.textContent=count+"/7 evidence checks complete"+(count===7?" · ready for manual verification review":" · verification and publication remain blocked");
-   summary.textContent="Verification checklist · "+count+"/7 complete";
+   await loadRecords();
+   msg("list-message","All seven evidence checks saved. Review the evidence, then mark the scholarship verified and publish it as a separate action.","success");
   }catch(error){msg("list-message",error.message+" Any earlier checklist items in this save were retained; reopen the checklist to review progress.","error");}
   finally{save.disabled=false;}
  });
- form.append(save);details.append(form);host.append(details);
+ form.append(save);details.append(form);host.append(details);host.append(actionArea);
 }
 function render(){
  const body=$("records");body.replaceChildren();
