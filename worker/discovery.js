@@ -486,7 +486,7 @@ export async function handleDiscovery(request, env, url) {
   if (verifyMatch && request.method === "POST") {
     const candidate = await env.DB.prepare("SELECT c.id,c.review_status,c.scholarship_id,sh.title,sh.provider,sh.destination_country,sh.study_levels,sh.funding_type,sh.eligibility_summary,sh.official_url,sh.verification_status,sh.publication_status FROM scholarship_candidates c LEFT JOIN scholarships sh ON sh.id=c.scholarship_id WHERE c.id=?").bind(verifyMatch[1]).first();
     if (!candidate) return json({ error: "Candidate not found." }, 404);
-    if (candidate.review_status !== "accepted") return json({ error: "Accept this candidate before publishing it." }, 409);
+    if (candidate.review_status !== "accepted") return json({ error: "Accept this candidate before verifying it." }, 409);
     if (!candidate.scholarship_id) return json({ error: "Create and complete its scholarship draft first." }, 409);
     if (candidate.verification_status === "verified") return json({ message: "This scholarship is already verified. Publication remains a separate administrator action.", verification_status:"verified", publication_status:candidate.publication_status });
     let levels = [];
@@ -509,7 +509,7 @@ export async function handleDiscovery(request, env, url) {
       try { const evidence = new URL(item.evidence_url); return evidence.protocol !== "https:" || evidence.hostname.toLowerCase() !== officialHost; }
       catch { return true; }
     });
-    if (missing.length) return json({ error: "Complete all seven evidence-backed verification checklist items before publishing. Outstanding: " + missing.join(", ").replaceAll("_"," ") + "." }, 409);
+    if (missing.length) return json({ error: "Complete all seven evidence-backed verification checklist items before verification. Outstanding: " + missing.join(", ").replaceAll("_"," ") + "." }, 409);
     await env.DB.prepare("UPDATE scholarships SET verification_status='verified',publication_status='draft',updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .bind(admin.id,candidate.scholarship_id).run();
     await audit(env.DB,admin.id,"discovery.candidate_verified","scholarship",candidate.scholarship_id,{candidate_id:candidate.id,explicit_admin_action:true});
