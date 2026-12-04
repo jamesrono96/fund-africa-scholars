@@ -290,6 +290,37 @@ test("unsupported public study-level filters are rejected", async () => {
   assert.equal(db.statements.length, 0);
 });
 
+test("admin cannot place the provider name in public title or eligibility text", async () => {
+  class PublicTitleDB extends MockD1 {
+    prepare(sql) {
+      const statement={sql,values:[]};this.statements.push(statement);
+      const prepared={
+        bind:(...values)=>{statement.values=values;return prepared;},
+        first:async()=>{
+          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"};
+          if(sql.includes("SELECT id,verification_status,publication_status,provider,public_title,eligibility_summary"))return {
+            id:"123e4567-e89b-12d3-a456-426614174000",verification_status:"pending",publication_status:"draft",
+            provider:"Zephyrfield University",public_title:"Global Leaders Scholarship",
+            eligibility_summary:"Open to applicants from African countries."
+          };
+          return null;
+        },
+        all:async()=>({results:[]}),
+        run:async()=>({meta:{changes:1}})
+      };return prepared;
+    }
+  }
+  const db=new PublicTitleDB();
+  const response=await worker.fetch(request("/api/admin/scholarships/123e4567-e89b-12d3-a456-426614174000",{
+    method:"PATCH",
+    headers:{"content-type":"application/json",origin:"https://app.example.test",cookie:"fas_session=admin-token"},
+    body:JSON.stringify({public_title:"Zephyrfield University Global Award"})
+  }),{DB:db,APP_ORIGIN:"https://app.example.test"});
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/must not reveal the school or provider/i);
+  assert.equal(db.statements.some(item=>item.sql.startsWith("UPDATE scholarships SET")),false);
+});
+
 test("publishing requires a previously saved verified state", async () => {
   class AdminMockD1 extends MockD1 {
     prepare(sql) {
