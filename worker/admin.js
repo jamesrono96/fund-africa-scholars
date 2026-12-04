@@ -47,7 +47,7 @@ function validDate(value) {
 }
 function validate(input, partial = false) {
   const output = {};
-  const required = { title: 180, provider: 180, destination_country: 100, eligibility_summary: 3000, official_url: 2048 };
+  const required = { title: 180, public_title: 180, provider: 180, destination_country: 100, eligibility_summary: 3000, official_url: 2048 };
   for (const [field, max] of Object.entries(required)) {
     if (partial && !(field in input)) continue;
     const value = stringField(input[field], max, !partial);
@@ -170,7 +170,7 @@ export async function handleAdmin(request, env, url) {
   }
 
   if (url.pathname === "/api/admin/scholarships" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id, title, provider, destination_country, study_levels, subject_areas, funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at, verification_status, publication_status, created_at, updated_at FROM scholarships ORDER BY updated_at DESC LIMIT 200").all();
+    const result = await env.DB.prepare("SELECT id, title, public_title, provider, destination_country, study_levels, subject_areas, funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at, verification_status, publication_status, created_at, updated_at FROM scholarships ORDER BY updated_at DESC LIMIT 200").all();
     return json({ scholarships: result.results || [] });
   }
 
@@ -184,8 +184,8 @@ export async function handleAdmin(request, env, url) {
     const publication = d.publication_status || "draft";
     if (verification === "verified" || publication === "published") return json({ error: "Create the scholarship as a draft first, then complete all seven evidence-backed verification checklist items before marking it verified or publishing it." }, 400);
     const id = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO scholarships (id,title,provider,destination_country,study_levels,subject_areas,funding_type,funding_details,eligibility_summary,application_deadline,official_url,source_checked_at,verification_status,publication_status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(id,d.title,d.provider,d.destination_country,d.study_levels,d.subject_areas,d.funding_type,d.funding_details,d.eligibility_summary,d.application_deadline,d.official_url,d.source_checked_at,verification,publication,admin.id,admin.id).run();
+    await env.DB.prepare("INSERT INTO scholarships (id,title,public_title,provider,destination_country,study_levels,subject_areas,funding_type,funding_details,eligibility_summary,application_deadline,official_url,source_checked_at,verification_status,publication_status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(id,d.title,d.public_title,d.provider,d.destination_country,d.study_levels,d.subject_areas,d.funding_type,d.funding_details,d.eligibility_summary,d.application_deadline,d.official_url,d.source_checked_at,verification,publication,admin.id,admin.id).run();
     await audit(env.DB, admin.id, "scholarship.created", id, Object.keys(d));
     return json({ id, message: "Scholarship created." }, 201);
   }
