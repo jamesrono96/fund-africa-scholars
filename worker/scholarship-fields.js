@@ -18,7 +18,7 @@ export const PUBLIC_SCHOLARSHIP_COLUMNS = [
 export const PUBLIC_SCHOLARSHIP_FILTER = "publication_status = 'published' AND verification_status = 'verified'";
 
 export function availabilityStatus(deadline, now = new Date()) {
-  if (typeof deadline !== "string" || !/^\\d{4}-\\d{2}-\\d{2}/.test(deadline)) return "deadline_not_listed";
+  if (typeof deadline !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(deadline)) return "deadline_not_listed";
   return deadline.slice(0, 10) >= now.toISOString().slice(0, 10) ? "open" : "closed";
 }
 
