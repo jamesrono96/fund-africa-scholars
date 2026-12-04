@@ -1,51 +1,39 @@
-# GitHub Pages preview
+# Preview deployment status
 
-This repository publishes the static frontend through GitHub Pages at the custom website domain. The frontend connects to the separate development Cloudflare Worker and D1 backend at the custom API hostname. This remains a development preview, not the production service.
+## Current status: isolated preview not configured
 
-## Preview URL
-
-Once the GitHub Pages workflow succeeds, the preview will be available at:
+The repository's existing GitHub Pages workflow deploys to the Pages site configured in repository settings. The documentation and repository configuration identify the public website domain as:
 
 https://fundafricascholars.com/
 
-## What is included
+This is a shared public hostname, not a separate preview site. The current Cloudflare Worker configuration also routes to:
 
-The preview workflow stages only the HTML pages and browser-side JavaScript needed to view the interface. It does not publish the Worker source, database schema, migrations, tests, or Wrangler configuration as part of the Pages artifact.
+https://api.fundafricascholars.com
 
-## Important limitations
+That API hostname is shared with the public website. The configured D1 database identity has not been independently confirmed as a separate preview database. Therefore, do not treat the current Pages/Worker/D1 combination as an isolated test environment.
 
-GitHub Pages is static hosting and does not itself run the API. The account, saved-scholarship, application-tracking and admin features call the separately deployed development Worker and D1 database. Their availability depends on that backend being healthy and correctly configured. AI extraction additionally requires a Workers AI binding. This preview is for development only and should not collect real student data. No payment processing is enabled.
+## Safety changes
 
-The preview is not the production service and must not be used to collect real student data or passwords. Scholarship listings remain empty until opportunities have been verified and published through the real backend.
+- GitHub Pages deployment no longer runs automatically on pushes to `main`; it requires an explicit manual confirmation.
+- Worker deployment no longer runs automatically on pushes to `main`.
+- The Worker deployment workflow refuses to run while `wrangler.toml` still contains the shared public API hostname.
+- The former authentication smoke test that wrote a temporary account through the shared API has been removed from the Worker deployment workflow.
+- No deployment or database migration is performed by the development review branch.
 
-## Enable GitHub Pages once
+## What must exist before a temporary live preview
 
-If the workflow reports that Pages is not enabled:
+1. A separate Cloudflare Pages project, for example `fund-africa-scholars-preview`, with its own `.pages.dev` preview address.
+2. A separate Cloudflare Worker deployed to a unique `.workers.dev` hostname (not `api.fundafricascholars.com`).
+3. A new D1 database dedicated to preview testing. It must not reuse the current configured database ID.
+4. Preview-only allowed origins and API base configuration so the preview website talks only to the preview Worker.
+5. Synthetic test accounts and a preview-only admin setup. Do not use real student records or passwords.
 
-1. Open the repository's **Settings**.
-2. Select **Pages** under **Code and automation**.
-3. Under **Build and deployment**, set **Source** to **GitHub Actions**.
-4. Return to the **Actions** tab and rerun **GitHub Pages preview**.
+The preview can then be deployed and tested without replacing the public website or connecting to its database.
 
-After setup, every push to `main` updates the preview automatically. The workflow can also be started manually from the Actions tab.
+## Manual deployment of the existing shared Pages site
 
-## Production remains separate
+The workflow named **GitHub Pages preview** is now manual-only and asks for the exact confirmation string `deploy-shared-site`. Running it updates the repository's configured Pages site, which may be the public website. Do not run it to create a temporary preview.
 
-The Pages workflow publishes only the static frontend. A separate GitHub Actions workflow deploys the development Worker. Production hosting, custom domain, payment credentials and production data remain separate and are not enabled.
+## Payments
 
-
-## Development D1 database setup (manual, one-time)
-
-The repository contains a manual GitHub Actions workflow named **Apply development D1 schema**. It applies the base schema and numbered migrations to the development database configured in `wrangler.toml`. It does not deploy a Worker or publish the production site.
-
-Before running it:
-
-1. In Cloudflare, create a custom API token with **Account → D1 → Edit** permission, scoped to the account that owns this database. This workflow only executes D1 SQL; it does not deploy Workers, so it does not need Workers Scripts permissions. Do not use a Global API Key.
-2. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
-3. Add repository secrets named `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-4. Open **Actions → Apply development D1 schema → Run workflow**.
-5. Type `fund-africa-scholars-db` into the confirmation input and run it.
-
-This is a one-time initialization workflow, not a repeatable migration runner. Do not rerun it after it has succeeded: numbered migrations may not be safe to apply twice. If it fails partway through, inspect the D1 tables and the workflow logs before deciding how to resume. The admin setup template migration is intentionally skipped.
-
-Never put API tokens in source files, commits, chat messages or workflow inputs. Do not run this against a production database.
+Payment processing, checkout, webhooks and automatic renewal remain disabled.

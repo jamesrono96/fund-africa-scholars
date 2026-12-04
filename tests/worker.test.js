@@ -290,6 +290,37 @@ test("unsupported public study-level filters are rejected", async () => {
   assert.equal(db.statements.length, 0);
 });
 
+test("admin cannot place the provider name in public title or eligibility text", async () => {
+  class PublicTitleDB extends MockD1 {
+    prepare(sql) {
+      const statement={sql,values:[]};this.statements.push(statement);
+      const prepared={
+        bind:(...values)=>{statement.values=values;return prepared;},
+        first:async()=>{
+          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"};
+          if(sql.includes("SELECT id,verification_status,publication_status,provider,public_title,eligibility_summary"))return {
+            id:"123e4567-e89b-12d3-a456-426614174000",verification_status:"pending",publication_status:"draft",
+            provider:"Zephyrfield University",public_title:"Global Leaders Scholarship",
+            eligibility_summary:"Open to applicants from African countries."
+          };
+          return null;
+        },
+        all:async()=>({results:[]}),
+        run:async()=>({meta:{changes:1}})
+      };return prepared;
+    }
+  }
+  const db=new PublicTitleDB();
+  const response=await worker.fetch(request("/api/admin/scholarships/123e4567-e89b-12d3-a456-426614174000",{
+    method:"PATCH",
+    headers:{"content-type":"application/json",origin:"https://app.example.test",cookie:"fas_session=admin-token"},
+    body:JSON.stringify({public_title:"Zephyrfield University Global Award"})
+  }),{DB:db,APP_ORIGIN:"https://app.example.test"});
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/must not reveal the school or provider/i);
+  assert.equal(db.statements.some(item=>item.sql.startsWith("UPDATE scholarships SET")),false);
+});
+
 test("publishing requires a previously saved verified state", async () => {
   class AdminMockD1 extends MockD1 {
     prepare(sql) {
@@ -615,6 +646,41 @@ test("student recommendations require an authenticated session", async () => {
   assert.equal(response.status, 401);
 });
 
+test("accepting a discovery candidate never verifies or publishes it", async () => {
+  class CandidateReviewDB extends MockD1 {
+    prepare(sql) {
+      const statement={sql,values:[]};this.statements.push(statement);
+      const prepared={
+        bind:(...values)=>{statement.values=values;return prepared;},
+        first:async()=>{
+          if(sql.includes("FROM sessions JOIN users"))return {id:"admin-1",role:"admin",email_verified_at:"2026-11-01T00:00:00.000Z"};
+          if(sql.includes("SELECT * FROM scholarship_candidates WHERE id=?"))return {
+            id:"123e4567-e89b-12d3-a456-426614174000",
+            title:"Example award",provider:"Example University",destination_country:"Canada",
+            official_url:"https://university.example/scholarships",scholarship_id:null,review_status:"pending"
+          };
+          return null;
+        },
+        all:async()=>({results:[]}),
+        run:async()=>({meta:{changes:1}})
+      };return prepared;
+    }
+  }
+  const db=new CandidateReviewDB();
+  const response=await worker.fetch(request("/api/admin/discovery/candidates/123e4567-e89b-12d3-a456-426614174000",{
+    method:"PATCH",
+    headers:{"content-type":"application/json",origin:"https://app.example.test",cookie:"fas_session=admin-token"},
+    body:JSON.stringify({review_status:"accepted",review_notes:"Reviewed official source."})
+  }),{DB:db,APP_ORIGIN:"https://app.example.test"});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.review_status,"accepted");
+  assert.match(result.message,/not been verified or published/i);
+  assert.equal(db.statements.some(item=>item.sql.includes("INSERT INTO scholarships")),false);
+  assert.equal(db.statements.some(item=>item.sql.includes("UPDATE scholarships")),false);
+  assert.ok(db.statements.some(item=>item.sql.includes("UPDATE scholarship_candidates SET review_status")));
+});
+
 test("candidate field review rejects evidence not present in saved extraction", async () => {
   class FieldReviewDB extends MockD1 {
     prepare(sql) {
@@ -720,7 +786,7 @@ test("scheduled discovery safely skips when D1 is unavailable", async () => {
 });
 
 
-test("public scholarship summary exposes full and partial totals for published records", async () => {
+test("public scholarship summary counts only verified published records", async () => {
   const db = new MockD1();
   const response = await worker.fetch(request("/api/scholarships/summary"), { DB: db });
   assert.equal(response.status, 200);
@@ -732,7 +798,7 @@ test("public scholarship summary exposes full and partial totals for published r
   });
   assert.deepEqual(Object.keys(data).sort(), ["basis", "full_scholarships", "partial_scholarships"]);
   assert.match(db.statements[0].sql, /publication_status = 'published'/);
-  assert.doesNotMatch(db.statements[0].sql, /verification_status = 'verified'/);
+  assert.match(db.statements[0].sql, /verification_status = 'verified'/);
   assert.match(db.statements[0].sql, /application_deadline IS NULL OR application_deadline >= date\('now'\)/);
   assert.match(db.statements[0].sql, /funding_type = 'fully_funded'/);
   assert.match(db.statements[0].sql, /'partially_funded', 'tuition_only', 'stipend'/);

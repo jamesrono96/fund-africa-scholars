@@ -45,9 +45,14 @@ function stringField(value, max, required = false) {
 function validDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
 }
+function publicTextIncludesProvider(provider, ...values) {
+  const name = typeof provider === "string" ? provider.trim().toLocaleLowerCase() : "";
+  if (!name) return false;
+  return values.some(value => typeof value === "string" && value.toLocaleLowerCase().includes(name));
+}
 function validate(input, partial = false) {
   const output = {};
-  const required = { title: 180, provider: 180, destination_country: 100, eligibility_summary: 3000, official_url: 2048 };
+  const required = { title: 180, public_title: 180, provider: 180, destination_country: 100, eligibility_summary: 3000, official_url: 2048 };
   for (const [field, max] of Object.entries(required)) {
     if (partial && !(field in input)) continue;
     const value = stringField(input[field], max, !partial);
@@ -170,7 +175,7 @@ export async function handleAdmin(request, env, url) {
   }
 
   if (url.pathname === "/api/admin/scholarships" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id, title, provider, destination_country, study_levels, subject_areas, funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at, verification_status, publication_status, created_at, updated_at FROM scholarships ORDER BY updated_at DESC LIMIT 200").all();
+    const result = await env.DB.prepare("SELECT id, title, public_title, provider, destination_country, study_levels, subject_areas, funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at, verification_status, publication_status, created_at, updated_at FROM scholarships ORDER BY updated_at DESC LIMIT 200").all();
     return json({ scholarships: result.results || [] });
   }
 
@@ -180,12 +185,13 @@ export async function handleAdmin(request, env, url) {
     const checked = validate(parsed.body);
     if (checked.error) return json({ error: checked.error }, 400);
     const d = checked.value;
+    if (publicTextIncludesProvider(d.provider,d.public_title,d.eligibility_summary)) return json({ error: "The public title and eligibility summary must not reveal the school or provider name." }, 400);
     const verification = d.verification_status || "pending";
     const publication = d.publication_status || "draft";
     if (verification === "verified" || publication === "published") return json({ error: "Create the scholarship as a draft first, then complete all seven evidence-backed verification checklist items before marking it verified or publishing it." }, 400);
     const id = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO scholarships (id,title,provider,destination_country,study_levels,subject_areas,funding_type,funding_details,eligibility_summary,application_deadline,official_url,source_checked_at,verification_status,publication_status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(id,d.title,d.provider,d.destination_country,d.study_levels,d.subject_areas,d.funding_type,d.funding_details,d.eligibility_summary,d.application_deadline,d.official_url,d.source_checked_at,verification,publication,admin.id,admin.id).run();
+    await env.DB.prepare("INSERT INTO scholarships (id,title,public_title,provider,destination_country,study_levels,subject_areas,funding_type,funding_details,eligibility_summary,application_deadline,official_url,source_checked_at,verification_status,publication_status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(id,d.title,d.public_title,d.provider,d.destination_country,d.study_levels,d.subject_areas,d.funding_type,d.funding_details,d.eligibility_summary,d.application_deadline,d.official_url,d.source_checked_at,verification,publication,admin.id,admin.id).run();
     await audit(env.DB, admin.id, "scholarship.created", id, Object.keys(d));
     return json({ id, message: "Scholarship created." }, 201);
   }
@@ -201,7 +207,7 @@ export async function handleAdmin(request, env, url) {
     const allowed=["official_source","current_intake","eligible_nationalities","study_level","funding_terms","application_deadline","application_route"];
     if(!allowed.includes(key)||!["confirmed","not_applicable","needs_follow_up"].includes(decision)||(decision==="not_applicable"&&key!=="application_deadline"))return json({error:"Choose a valid checklist decision. Only an unpublished application deadline may be marked not applicable."},400);
     const evidenceUrl=stringField(b.evidence_url,2048,true),excerpt=stringField(b.evidence_excerpt,1200,true),notes=stringField(b.reviewer_notes||"",1200);
-    if(!evidenceUrl||!excerpt||!notes)return json({error:"An evidence URL and excerpt are required for every checklist decision."},400);
+    if(!evidenceUrl||!excerpt||notes===null)return json({error:"An evidence URL and excerpt are required for every checklist decision; reviewer notes are optional."},400);
     const scholarship=await env.DB.prepare("SELECT official_url FROM scholarships WHERE id=?").bind(checklistMatch[1]).first();
     if(!scholarship)return json({error:"Scholarship not found."},404);
     let source,evidence;
@@ -229,8 +235,11 @@ export async function handleAdmin(request, env, url) {
     const checked = validate(parsed.body, true);
     if (checked.error) return json({ error: checked.error }, 400);
     const d = checked.value;
-    const old = await env.DB.prepare("SELECT id,verification_status,publication_status FROM scholarships WHERE id = ?").bind(id).first();
+    const old = await env.DB.prepare("SELECT id,verification_status,publication_status,provider,public_title,eligibility_summary FROM scholarships WHERE id = ?").bind(id).first();
     if (!old) return json({ error: "Scholarship not found." }, 404);
+    if (publicTextIncludesProvider(d.provider ?? old.provider,d.public_title ?? old.public_title,d.eligibility_summary ?? old.eligibility_summary)) {
+      return json({ error: "The public title and eligibility summary must not reveal the school or provider name." }, 400);
+    }
     const officialUrlChanged = Object.prototype.hasOwnProperty.call(d, "official_url");
     if (officialUrlChanged) {
       const current = await env.DB.prepare("SELECT official_url FROM scholarships WHERE id = ?").bind(id).first();

@@ -12,16 +12,16 @@ const day = offset => iso(offset).slice(0, 10);
 
 function addScholarship(sqlite, id, overrides = {}) {
   const row = {
-    title: "Global Leaders Award " + id, provider: SECRET_PROVIDER, destination_country: "Canada",
+    title: SECRET_PROVIDER + " Global Leaders Award " + id, public_title: "Global Leaders Scholarship in Public Health", provider: SECRET_PROVIDER, destination_country: "Canada",
     study_levels: '["Masters"]', subject_areas: '["Public Health"]', funding_type: "fully_funded",
     funding_details: SECRET_FUNDING, eligibility_summary: "Open to citizens of African countries.",
     application_deadline: day(60), official_url: SECRET_URL, source_checked_at: "2026-11-28",
     verification_status: "verified", publication_status: "published", ...overrides
   };
-  sqlite.prepare(`INSERT INTO scholarships (id, title, provider, destination_country, study_levels, subject_areas,
+  sqlite.prepare(`INSERT INTO scholarships (id, title, public_title, provider, destination_country, study_levels, subject_areas,
     funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at,
-    verification_status, publication_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, row.title, row.provider, row.destination_country, row.study_levels, row.subject_areas, row.funding_type,
+    verification_status, publication_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` )
+    .run(id, row.title, row.public_title, row.provider, row.destination_country, row.study_levels, row.subject_areas, row.funding_type,
       row.funding_details, row.eligibility_summary, row.application_deadline, row.official_url, row.source_checked_at,
       row.verification_status, row.publication_status);
 }
@@ -73,7 +73,7 @@ test("free audiences can list individual published, verified scholarships with p
       for (const field of PROTECTED_SCHOLARSHIP_FIELDS) assert.equal(Object.hasOwn(item, field), false, label + " " + field);
     }
     const open = data.scholarships.find(item => item.id === "open-verified");
-    assert.equal(open.title, "Global Leaders Award open-verified");
+    assert.equal(open.title, "Global Leaders Scholarship in Public Health");
     assert.equal(open.destination_country, "Canada");
     assert.equal(open.eligibility_summary, "Open to citizens of African countries.");
     assert.equal(open.availability, "open");
@@ -92,7 +92,7 @@ test("free audiences can open one verified listing and never receive protected d
     assertNoProtectedData(text, label);
     const data = JSON.parse(text);
     assert.equal(data.access, "public", label);
-    assert.equal(data.scholarship.title, "Global Leaders Award open-verified", label);
+    assert.equal(data.scholarship.title, "Global Leaders Scholarship in Public Health", label);
     for (const field of PROTECTED_SCHOLARSHIP_FIELDS) assert.equal(Object.hasOwn(data.scholarship, field), false, label + " " + field);
     assert.deepEqual(data.locked_fields, [...PROTECTED_SCHOLARSHIP_FIELDS], label);
   }

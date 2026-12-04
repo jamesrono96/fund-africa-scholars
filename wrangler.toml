@@ -1,4 +1,4 @@
-# Development Worker configuration. Production deployment remains disabled.
+# Shared-hostname configuration is NOT safe for a preview deployment. Do not deploy until the route and D1 target are isolated.
 name = "fund-africa-scholars-api"
 main = "worker/index.js"
 compatibility_date = "2026-11-07"
@@ -20,7 +20,7 @@ APP_ORIGINS = "https://fundafricascholars.com,https://www.fundafricascholars.com
 # Daily source checks run only for active sources registered by an administrator.
 crons = ["0 */6 * * *"]
 
-# Development API custom hostname. This attaches only the development Worker.
+# WARNING: This hostname is shared with the public website API. Remove this route and configure a unique preview hostname before any deployment.
 [[routes]]
 pattern = "api.fundafricascholars.com"
 custom_domain = true

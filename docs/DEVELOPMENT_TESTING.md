@@ -11,16 +11,13 @@ This guide covers controlled development testing. For a limited supervised sessi
 - The directory must contain only genuine opportunities verified against official provider evidence.
 - The admin account must be promoted by the database owner using the private development D1 console. Never expose an admin-promotion endpoint.
 
-## Current environment
+## Current environment — preview isolation required
 
-- Website: https://fundafricascholars.com
-- Development API: https://api.fundafricascholars.com
-- API health: https://api.fundafricascholars.com/api/health
-- The development Worker deployment, D1 target inspection, live authentication smoke test, website/API health, CORS and public scholarship endpoint checks have passed in GitHub Actions.
-- Resend sender domain and sending DNS records are verified; the restricted `RESEND_API_KEY`, `EMAIL_FROM` and `APP_BASE_URL` are configured on the development-configured Worker.
-- Development D1 migration 0009 has been applied and schema verification passed.
-- Owner manually confirmed email verification links now open correctly and password recovery works for synthetic student and admin accounts. Token expiry, single-use, rate-limit and session-revocation edge cases still require dedicated verification.
-- Production deployment and payment processing are disabled.
+The repository currently configures the public website at `https://fundafricascholars.com` and the API at `https://api.fundafricascholars.com`. The Wrangler D1 database is named `fund-africa-scholars-db`, but its isolation from any production data has not been independently confirmed.
+
+**Do not use these endpoints for student testing, real student identities, real passwords or sensitive information.** The Pages and Worker workflows are now manual-only. The Worker workflow blocks deployment while the shared API hostname remains configured. A separate Pages project, Worker hostname and D1 database are required before the browser smoke test below can be considered a preview test.
+
+Until then, run automated tests locally or through the pull-request validation workflow only. Use synthetic data. Payments and production deployment remain disabled.
 
 ## Browser smoke test
 

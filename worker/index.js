@@ -528,6 +528,7 @@ export default {
             SUM(CASE WHEN funding_type IN ('partially_funded', 'tuition_only', 'stipend') THEN 1 ELSE 0 END) AS partial_count
           FROM scholarships
           WHERE publication_status = 'published'
+            AND verification_status = 'verified'
             AND (application_deadline IS NULL OR application_deadline >= date('now'))
         `).first();
         return json({
@@ -601,7 +602,7 @@ export default {
             bindings.push(term, term, term, term);
           } else {
             // Free searches match public fields only, so results cannot be used to guess a hidden provider name.
-            query += " AND (title LIKE ? OR eligibility_summary LIKE ? OR EXISTS (SELECT 1 FROM json_each(scholarships.subject_areas) WHERE value LIKE ?))";
+            query += " AND (public_title LIKE ? OR eligibility_summary LIKE ? OR EXISTS (SELECT 1 FROM json_each(scholarships.subject_areas) WHERE value LIKE ?))";
             bindings.push(term, term, term);
           }
         }

@@ -40,7 +40,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await new Promise(resolve => server.close(resolve)); });
 
-test("an administrator reviews a waiting scholarship, confirms it and it appears in the free directory", async ({ page, context }) => {
+test("an administrator accepts a candidate, verifies it and publishes it in separate steps", async ({ page, context }) => {
   await context.addCookies([{ name: "fas_session", value: adminToken, url: origin }]);
   await page.addInitScript(base => { window.FAS_API_BASE = base; }, origin);
   await page.route(origin + "/api/auth/login", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
@@ -57,32 +57,67 @@ test("an administrator reviews a waiting scholarship, confirms it and it appears
   await expect(page.locator("#logout-button")).toBeVisible();
 
   const card = cards.filter({ hasText: TITLE });
-  await expect(card.getByRole("link", { name: "Open official scholarship page" })).toHaveAttribute("href", /stir\.ac\.uk/);
-  await expect(card).toContainText("Awaiting your confirmation");
+  const officialLink = card.getByRole("link", { name: "Open official scholarship page" });
+  await expect(officialLink).toHaveAttribute("href", /stir\.ac\.uk/);
+  await expect(card).toContainText("Awaiting your review");
+  const officialUrl = await officialLink.getAttribute("href");
 
-  // Publishing is refused until the administrator confirms the details.
+  await card.getByLabel("Public listing title (do not name the school/provider)").fill("Undergraduate Africa Scholarship");
   await card.getByLabel("Eligibility summary (shown to all visitors)").fill("Undergraduate applicants living in Africa at the time of application.");
   await card.getByLabel("Undergraduate").check();
   await card.getByLabel("Funding type").selectOption("tuition_only");
-  await card.getByRole("button", { name: "Confirm & publish" }).click();
+
+  // The official-page confirmation is required before a draft can be accepted.
+  await card.getByRole("button", { name: "Accept & save draft" }).click();
   expect(sqlite.prepare("SELECT COUNT(*) AS n FROM scholarships").get().n).toBe(0);
 
   await card.getByLabel("I opened the official page today and these details match it.").check();
-  await card.getByRole("button", { name: "Confirm & publish" }).click();
-  await expect(page.locator("#candidate-message")).toContainText("is verified and published to students");
+  await card.getByRole("button", { name: "Accept & save draft" }).click();
+  await expect(page.locator("#candidate-message")).toContainText("accepted and saved as an unpublished draft");
+
+  const acceptedCard = cards.filter({ hasText: TITLE });
+  await expect(acceptedCard).toContainText("Accepted · draft saved; evidence checks still required");
+  const checklist = acceptedCard.locator("details").filter({ hasText: "Verification checklist" });
+  await expect(checklist.locator("summary")).toContainText("0/7 complete");
+  await checklist.locator("summary").click();
+  await expect(checklist.locator("select")).toHaveCount(7);
+
+  const excerpts = [
+    "The official provider page identifies this scholarship.",
+    "The current application intake and award details are shown.",
+    "Applicants must be living in Africa at the time of application.",
+    "This award is open to undergraduate applicants.",
+    "The award offers eligible students £5,000 per year towards annual fees.",
+    "The official page does not publish a separate scholarship deadline.",
+    "No separate application is required."
+  ];
+  for (let i = 0; i < 7; i++) {
+    await checklist.locator("select").nth(i).selectOption(i === 5 ? "not_applicable" : "confirmed");
+    await checklist.locator('input[type="url"]').nth(i).fill(officialUrl);
+    await checklist.locator("textarea").nth(i).fill(excerpts[i]);
+  }
+  await checklist.getByRole("button", { name: "Save all checklist items" }).click();
+  await expect(page.locator("#candidate-message")).toContainText("All seven evidence checks saved");
+  const completeChecklist = cards.filter({ hasText: TITLE }).locator("details").filter({ hasText: "Verification checklist" });
+  await expect(completeChecklist.locator("summary")).toContainText("7/7 complete");
+
+  await cards.filter({ hasText: TITLE }).getByRole("button", { name: "Mark verified" }).click();
+  await expect(cards.filter({ hasText: TITLE })).toContainText("Verified · ready for separate publication");
+  await cards.filter({ hasText: TITLE }).getByRole("button", { name: "Publish separately" }).click();
   await expect(cards.filter({ hasText: TITLE })).toContainText("Published to students · verified");
   const row = sqlite.prepare("SELECT verification_status, publication_status FROM scholarships").get();
   expect(row).toEqual({ verification_status: "verified", publication_status: "published" });
 
-  // A free visitor now sees it, without the school name or the application link.
+  // A free visitor sees the public-safe title, not the full institution-bearing title.
   const visitor = await context.browser().newContext();
   const directory = await visitor.newPage();
   await directory.addInitScript(base => { window.FAS_API_BASE = base; }, origin);
   await directory.goto(origin + "/directory.html");
   const listing = directory.locator("#results .card");
   await expect(listing).toHaveCount(1);
-  await expect(listing).toContainText(TITLE);
+  await expect(listing).toContainText("Undergraduate Africa Scholarship");
   expect((await directory.content()).toLowerCase()).not.toContain("stir.ac.uk");
+  expect((await directory.content()).toLowerCase()).not.toContain("university of stirling");
   await visitor.close();
 
   // Rejecting another opportunity removes it from the inbox and creates nothing.
