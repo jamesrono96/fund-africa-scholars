@@ -1,9 +1,12 @@
 name: GitHub Pages preview
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_shared_site_deployment:
+        description: Type deploy-shared-site to update the repository's configured Pages domain
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ inputs.confirm_shared_site_deployment == 'deploy-shared-site' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
