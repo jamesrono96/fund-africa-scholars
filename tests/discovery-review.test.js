@@ -47,46 +47,92 @@ test("an administrator without a verified email cannot use the review tools", as
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM scholarships").get().n, 0);
 });
 
-test("accepting without the administrator's confirmation publishes nothing", async () => {
-  const sqlite = database(), token = admin(sqlite);
-  const attempts = [
-    undefined,
-    { ...CONFIRMATION, checked_official_page: false },
-    { ...CONFIRMATION, study_levels: [] },
-    { ...CONFIRMATION, funding_type: "unspecified" },
-    { ...CONFIRMATION, eligibility_summary: "" },
-    { ...CONFIRMATION, destination_country: "" },
-    { ...CONFIRMATION, application_deadline: iso(-3).slice(0, 10) }
+async function acceptVerifyAndPublish(sqlite, token, candidateId = SEEDED) {
+  const candidate = sqlite.prepare("SELECT * FROM scholarship_candidates WHERE id=?").get(candidateId);
+  const accepted = await send(sqlite, token, "/api/admin/discovery/candidates/" + candidateId, "PATCH", {
+    review_status: "accepted", review_notes: "Administrator checked the official source."
+  });
+  assert.equal(accepted.status, 200);
+  assert.match((await accepted.json()).message, /not been verified or published/i);
+
+  const created = await send(sqlite, token, "/api/admin/discovery/candidates/" + candidateId + "/create-draft", "POST", {});
+  assert.equal(created.status, 201);
+  const draft = await created.json();
+  const details = await send(sqlite, token, "/api/admin/scholarships/" + draft.id, "PATCH", {
+    public_title: "Undergraduate Africa Scholarship",
+    destination_country: "United Kingdom",
+    study_levels: ["Undergraduate"],
+    funding_type: "tuition_only",
+    funding_details: "£5,000 per year towards annual fees.",
+    eligibility_summary: "Undergraduate applicants living in Africa at the time of application.",
+    application_deadline: CONFIRMATION.application_deadline
+  });
+  assert.equal(details.status, 200);
+
+  const checks = [
+    ["official_source", "The official provider page identifies this scholarship."],
+    ["current_intake", "The current application intake and award details are shown."],
+    ["eligible_nationalities", "Applicants must be living in Africa at the time of application."],
+    ["study_level", "This award is open to undergraduate applicants."],
+    ["funding_terms", "The award offers eligible students £5,000 per year towards annual fees."],
+    ["application_deadline", "The application deadline is 31 January 2027."],
+    ["application_route", "No separate application is required."]
   ];
-  for (const confirmation of attempts) {
-    const response = await send(sqlite, token, "/api/admin/discovery/candidates/" + SEEDED, "PATCH", { review_status: "accepted", confirmation });
-    assert.equal(response.status, 409, JSON.stringify(confirmation));
+  for (const [check_key, evidence_excerpt] of checks) {
+    const result = await send(sqlite, token, "/api/admin/scholarships/" + draft.id + "/verification-checklist", "POST", {
+      check_key, decision: "confirmed", evidence_url: candidate.official_url, evidence_excerpt
+    });
+    assert.equal(result.status, 201, check_key);
   }
+
+  const verified = await send(sqlite, token, "/api/admin/discovery/candidates/" + candidateId + "/verify", "POST", {});
+  assert.equal(verified.status, 200);
+  const verification = await verified.json();
+  assert.equal(verification.verification_status, "verified");
+  assert.equal(verification.publication_status, "draft");
+  const afterVerification = scholarshipFor(sqlite, candidateId);
+  assert.equal(afterVerification.verification_status, "verified");
+  assert.equal(afterVerification.publication_status, "draft");
+
+  const published = await send(sqlite, token, "/api/admin/scholarships/" + draft.id, "PATCH", {
+    publication_status: "published"
+  });
+  assert.equal(published.status, 200);
+  return { candidate, draft, row: scholarshipFor(sqlite, candidateId) };
+}
+
+test("accepting a candidate records review status but never verifies or publishes it", async () => {
+  const sqlite = database(), token = admin(sqlite);
+  const response = await send(sqlite, token, "/api/admin/discovery/candidates/" + SEEDED, "PATCH", {
+    review_status: "accepted"
+  });
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).message, /not been verified or published/i);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM scholarships").get().n, 0);
-  assert.equal(sqlite.prepare("SELECT review_status FROM scholarship_candidates WHERE id=?").get(SEEDED).review_status, "pending");
+  assert.equal(sqlite.prepare("SELECT review_status FROM scholarship_candidates WHERE id=?").get(SEEDED).review_status, "accepted");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='discovery.candidate_accepted'").get().n, 1);
 });
 
-test("a confirmed scholarship is verified, published and visible in the free directory without protected details", async () => {
+test("a verified draft must be explicitly published as a separate action", async () => {
   const sqlite = database(), token = admin(sqlite);
-  const response = await send(sqlite, token, "/api/admin/discovery/candidates/" + SEEDED, "PATCH", { review_status: "accepted", confirmation: CONFIRMATION });
-  assert.equal(response.status, 200);
-  const row = scholarshipFor(sqlite, SEEDED);
+  const { row } = await acceptVerifyAndPublish(sqlite, token);
   assert.equal(row.verification_status, "verified");
   assert.equal(row.publication_status, "published");
   assert.equal(row.funding_type, "tuition_only");
   assert.deepEqual(JSON.parse(row.study_levels), ["Undergraduate"]);
   const directory = await (await call(sqlite, null, "/api/scholarships")).json();
   assert.equal(directory.scholarships.length, 1);
-  assert.equal(directory.scholarships[0].title, row.title);
+  assert.equal(directory.scholarships[0].title, "Undergraduate Africa Scholarship");
   assert.equal(JSON.stringify(directory).includes("stir.ac.uk"), false);
   assert.equal(JSON.stringify(directory).includes("University of Stirling"), false);
-  const log = sqlite.prepare("SELECT details_json FROM audit_logs WHERE action='discovery.candidate_accepted_and_published'").get();
-  assert.equal(JSON.parse(log.details_json).explicit_admin_action, true);
+  const acceptedLog = sqlite.prepare("SELECT details_json FROM audit_logs WHERE action='discovery.candidate_accepted'").get();
+  assert.equal(JSON.parse(acceptedLog.details_json).explicit_admin_action, true);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='discovery.candidate_verified'").get().n, 1);
 });
 
 test("rejecting a published opportunity withdraws it from students and keeps the record", async () => {
   const sqlite = database(), token = admin(sqlite);
-  await send(sqlite, token, "/api/admin/discovery/candidates/" + SEEDED, "PATCH", { review_status: "accepted", confirmation: CONFIRMATION });
+  await acceptVerifyAndPublish(sqlite, token);
   const response = await send(sqlite, token, "/api/admin/discovery/candidates/" + SEEDED, "PATCH", { review_status: "rejected" });
   assert.equal(response.status, 200);
   assert.equal(scholarshipFor(sqlite, SEEDED).publication_status, "draft");
@@ -102,8 +148,7 @@ test("rejecting a waiting opportunity never creates a scholarship", async () => 
 test("the queue flags passed deadlines and possible duplicates", async () => {
   const sqlite = database(), token = admin(sqlite);
   sqlite.prepare("UPDATE scholarship_candidates SET application_deadline=? WHERE id='fas-cand-leeds-intl-2027'").run(iso(-5).slice(0, 10));
-  await send(sqlite, token, "/api/admin/discovery/candidates/" + SEEDED, "PATCH", { review_status: "accepted", confirmation: CONFIRMATION });
-  const published = scholarshipFor(sqlite, SEEDED);
+  const { row: published } = await acceptVerifyAndPublish(sqlite, token);
   sqlite.prepare("INSERT INTO scholarship_candidates (id,title,provider,official_url,normalized_url,content_fingerprint,review_status) VALUES ('copy-1',?,?,?,?,?,'pending')")
     .run(published.title, published.provider, "https://www.stir.ac.uk/copy", "https://www.stir.ac.uk/copy", "copy-fingerprint");
   const byId = Object.fromEntries((await (await call(sqlite, token, "/api/admin/discovery/candidates")).json()).candidates.map(c => [c.id, c]));
