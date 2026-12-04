@@ -11,17 +11,18 @@ import { database, d1, addStudent, addMembership, iso } from "../support/real-db
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 const PROVIDER = "Zephyrfield University";
+const PUBLIC_TITLE = "Global Leaders Scholarship in Public Health";
 const APPLY_URL = "https://apply.zephyrfield.example/scholarships/award";
 const FUNDING = "Tuition, flights and a 1,450 monthly stipend";
 let server, origin, sqlite, memberToken;
 
 test.beforeAll(async () => {
   sqlite = database();
-  const insert = sqlite.prepare(`INSERT INTO scholarships (id, title, provider, destination_country, study_levels, subject_areas,
+  const insert = sqlite.prepare(`INSERT INTO scholarships (id, title, public_title, provider, destination_country, study_levels, subject_areas,
     funding_type, funding_details, eligibility_summary, application_deadline, official_url, source_checked_at,
-    verification_status, publication_status) VALUES (?, ?, ?, 'Canada', '["Masters"]', '["Public Health"]', 'fully_funded', ?, ?, ?, ?, '2026-11-28', ?, 'published')`);
-  insert.run("live-verified", "Global Leaders Masters Award", PROVIDER, FUNDING, "Open to citizens of African countries.", iso(60).slice(0, 10), APPLY_URL, "verified");
-  insert.run("live-unverified", "Unchecked Draft Award", PROVIDER, FUNDING, "Not yet verified.", iso(60).slice(0, 10), APPLY_URL, "pending");
+    verification_status, publication_status) VALUES (?, ?, ?, ?, 'Canada', '["Masters"]', '["Public Health"]', 'fully_funded', ?, ?, ?, ?, '2026-11-28', ?, 'published')`);
+  insert.run("live-verified", "Global Leaders Masters Award", PUBLIC_TITLE, PROVIDER, FUNDING, "Open to citizens of African countries.", iso(60).slice(0, 10), APPLY_URL, "verified");
+  insert.run("live-unverified", "Unchecked Draft Award", "Unchecked Draft Award", PROVIDER, FUNDING, "Not yet verified.", iso(60).slice(0, 10), APPLY_URL, "pending");
   memberToken = addStudent(sqlite, "live-member");
   addMembership(sqlite, "live-member", { type: "monthly", amount: 300, endsAt: iso(20) });
 
@@ -67,16 +68,16 @@ test("a free visitor browses the directory and opens an individual verified list
   const bodies = await open(page, "/directory.html");
   const card = page.locator("#results .card");
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText("Global Leaders Masters Award");
+  await expect(card).toContainText(PUBLIC_TITLE);
   await expect(card).toContainText("Canada");
   await expect(card).toContainText("Open to citizens of African countries.");
   await expect(card).toContainText("School or provider: Premium members only");
   await expect(page.locator("#results")).not.toContainText("Unchecked Draft Award");
   await expect(page.locator("#status")).toContainText("USD $3 per month or USD $20 per year");
 
-  await card.getByRole("link", { name: "Global Leaders Masters Award", exact: true }).click();
+  await card.getByRole("link", { name: PUBLIC_TITLE, exact: true }).click();
   await expect(page).toHaveURL(/scholarship\.html\?id=live-verified/);
-  await expect(page.getByRole("heading", { name: "Global Leaders Masters Award" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: PUBLIC_TITLE })).toBeVisible();
   await expect(page.locator("#facts")).toContainText("Open for applications");
   await expect(page.locator("#eligibility")).toHaveText("Open to citizens of African countries.");
   await expect(page.locator("#funding")).toContainText("Available to Premium members");
