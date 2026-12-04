@@ -346,8 +346,20 @@ export async function handleDiscovery(request, env, url) {
     const candidateRows=await env.DB.prepare("SELECT review_status,COUNT(*) AS total FROM scholarship_candidates GROUP BY review_status").all();
     const reviewRows=await env.DB.prepare("SELECT decision,COUNT(*) AS total FROM candidate_field_reviews GROUP BY decision").all();
     const runRows=await env.DB.prepare("SELECT status,COUNT(*) AS total FROM discovery_runs GROUP BY status").all();
+    const sourceRows=await env.DB.prepare("SELECT CASE WHEN is_active=1 THEN 'active' ELSE 'inactive' END AS state,COUNT(*) AS total FROM scholarship_sources GROUP BY is_active").all();
+    const scholarshipRows=await env.DB.prepare("SELECT verification_status,publication_status,COUNT(*) AS total FROM scholarships GROUP BY verification_status,publication_status").all();
     const count=(rows,key)=>Object.fromEntries((rows||[]).map(row=>[row[key],Number(row.total)||0]));
-    return json({candidates:count(candidateRows.results,"review_status"),field_reviews:count(reviewRows.results,"decision"),runs:count(runRows.results,"status")});
+    const scholarships={total:0,draft:0,published_to_students:0,verified_not_published:0,needs_review:0,rejected:0,archived:0};
+    for(const row of scholarshipRows.results||[]){
+      const total=Number(row.total)||0;scholarships.total+=total;
+      if(row.publication_status==="archived")scholarships.archived+=total;
+      else if(row.publication_status==="published"&&row.verification_status==="verified")scholarships.published_to_students+=total;
+      else if(row.verification_status==="verified")scholarships.verified_not_published+=total;
+      else if(row.verification_status==="needs_review")scholarships.needs_review+=total;
+      else scholarships.draft+=total;
+      if(row.verification_status==="rejected")scholarships.rejected+=total;
+    }
+    return json({candidates:count(candidateRows.results,"review_status"),field_reviews:count(reviewRows.results,"decision"),runs:count(runRows.results,"status"),sources:count(sourceRows.results,"state"),scholarships});
   }
   if(url.pathname==="/api/admin/discovery/runs" && request.method==="GET"){
     const rows=await env.DB.prepare("SELECT r.id,r.status,r.started_at,r.completed_at,r.candidates_found,r.error_summary,s.name AS source_name FROM discovery_runs r LEFT JOIN scholarship_sources s ON s.id=r.source_id ORDER BY r.created_at DESC LIMIT 100").all();
