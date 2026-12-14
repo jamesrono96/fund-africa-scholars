@@ -27,7 +27,7 @@ jobs:
         run: |
           curl --fail --silent --show-error --location \
             --output /tmp/fas-home.html \
-            --write-out "Homepage HTTP %{http_code}\n" \
+            --write-out "Homepage HTTP %{http_code}\\n" \
             https://fundafricascholars.com/
           grep -q "Fund Africa Scholars" /tmp/fas-home.html
 
@@ -37,7 +37,7 @@ jobs:
             -H "Origin: https://fundafricascholars.com" \
             -D /tmp/fas-health-headers.txt \
             -o /tmp/fas-health.json \
-            --write-out "API health HTTP %{http_code}\n" \
+            --write-out "API health HTTP %{http_code}\\n" \
             https://api.fundafricascholars.com/api/health
           node --input-type=module -e '
             import fs from "node:fs";
@@ -52,30 +52,44 @@ jobs:
             console.log("API health and website CORS passed.");
           '
 
-      - name: Check public scholarship endpoint
+      - name: Check public scholarship endpoint and membership privacy
         run: |
           curl --fail --silent --show-error \
             -H "Origin: https://fundafricascholars.com" \
             -o /tmp/fas-scholarships.json \
-            --write-out "Public scholarships HTTP %{http_code}\n" \
+            --write-out "Public scholarships HTTP %{http_code}\\n" \
             "https://api.fundafricascholars.com/api/scholarships?limit=1"
           node --input-type=module -e '
             import fs from "node:fs";
             const data = JSON.parse(fs.readFileSync("/tmp/fas-scholarships.json", "utf8"));
-            const freePreview =
-              data.access === "country_counts" &&
-              Array.isArray(data.countries) &&
-              typeof data.total_opportunities === "number";
-            const memberResults =
-              data.access === "member" &&
-              Array.isArray(data.scholarships) &&
-              typeof data.count === "number";
-            if (!freePreview && !memberResults) {
-              throw new Error("Unexpected public scholarship response shape");
+            if (!["public", "member"].includes(data.access)) {
+              throw new Error("Unexpected scholarship access level");
             }
-            console.log(
-              freePreview
-                ? "Public scholarship endpoint returned the expected free country-count preview."
-                : "Public scholarship endpoint returned member scholarship results."
-            );
+            if (!Array.isArray(data.scholarships) || typeof data.count !== "number") {
+              throw new Error("Scholarship response is missing its list or count");
+            }
+            if (data.access === "public") {
+              if (data.payments_enabled !== false) {
+                throw new Error("Payments must remain disabled until owner approval");
+              }
+              if (!Array.isArray(data.plans) ||
+                  !data.plans.some(plan => plan.type === "monthly" && plan.amount_minor === 300) ||
+                  !data.plans.some(plan => plan.type === "annual" && plan.amount_minor === 2000)) {
+                throw new Error("Expected approved monthly and annual membership plans were not returned");
+              }
+              const protectedFields = ["provider", "funding_details", "official_url", "source_checked_at"];
+              for (const scholarship of data.scholarships) {
+                for (const field of protectedFields) {
+                  if (Object.hasOwn(scholarship, field)) {
+                    throw new Error("A protected premium field was exposed to public users: " + field);
+                  }
+                }
+                if (scholarship.verification_status !== "verified") {
+                  throw new Error("A public scholarship is not marked verified");
+                }
+              }
+              console.log("Public scholarship listing, privacy boundary, plans and disabled payments passed.");
+            } else {
+              console.log("Premium scholarship response shape passed.");
+            }
           '
